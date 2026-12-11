@@ -4,17 +4,21 @@
 # Zielsystem: Debian 13 (Trixie), Netcup VPS, CloudPanel, Nginx, MySQL 8.4
 #
 # Aufruf (als root):
-#   curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/scripts/install.sh -o install.sh
+#   curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/HEAD/scripts/install.sh -o install.sh
 #   sudo bash install.sh
 #
 # Optionen (auch als Umgebungsvariablen nutzbar):
 #   --repo URL          Git-Repository     (REPO_URL,  Standard: siehe unten)
-#   --branch NAME       Branch oder Tag    (BRANCH,    Standard: main)
+#   --branch NAME       Branch oder Tag    (BRANCH,    Standard: Standard-Branch des Repos)
 #   --dir PFAD          Installationsziel  (APP_DIR,   Standard: /opt/startup-simulator)
 #   --user NAME         Systembenutzer     (APP_USER,  Standard: startupsim)
 #   --port PORT         Interner App-Port  (APP_PORT,  Standard: 3100)
 #   --yes               Rückfragen mit "Ja" beantworten (nicht interaktiv;
-#                       Datenbankwerte dann per DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD)
+#                       Datenbankwerte optional per DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD)
+#
+# Datenbank: Das Skript legt Datenbank und Benutzer selbst auf dem lokalen
+# MySQL/MariaDB an (Zugang über root-Socket oder CloudPanel-Master-Zugang).
+# Nur wenn das nicht möglich ist, werden die Zugangsdaten abgefragt.
 #
 # Grundsätze:
 #   * Bestehende Konfigurationen (.env, systemd-Unit, Nginx/CloudPanel-Vhosts)
@@ -26,7 +30,7 @@
 set -Eeuo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/mosi-pro/startup-game.git}"
-BRANCH="${BRANCH:-main}"
+BRANCH="${BRANCH:-}"
 APP_DIR="${APP_DIR:-/opt/startup-simulator}"
 APP_USER="${APP_USER:-startupsim}"
 APP_PORT="${APP_PORT:-3100}"
@@ -149,10 +153,11 @@ ok "$APP_DIR bereit"
 # ---------- 5. Repository klonen -----------------------------------------------
 step "5/15 Repository klonen"
 if [[ "$RESUME" == "1" ]]; then
+  [[ -n "$BRANCH" ]] || BRANCH=$(runuser -u "$APP_USER" -- git -C "$APP_DIR" rev-parse --abbrev-ref HEAD)
   runuser -u "$APP_USER" -- git -C "$APP_DIR" fetch --depth 50 origin "$BRANCH"
   runuser -u "$APP_USER" -- git -C "$APP_DIR" reset --hard FETCH_HEAD
 else
-  runuser -u "$APP_USER" -- git clone --branch "$BRANCH" --depth 50 "$REPO_URL" "$APP_DIR"
+  runuser -u "$APP_USER" -- git clone ${BRANCH:+--branch "$BRANCH"} --depth 50 "$REPO_URL" "$APP_DIR"
 fi
 ok "Version: $(runuser -u "$APP_USER" -- git -C "$APP_DIR" describe --tags --always 2>/dev/null)"
 
@@ -164,18 +169,12 @@ cd "$APP_DIR"
 as_app env ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund -w shared -w backend
 ok "npm-Pakete installiert"
 
-# ---------- 7. Umgebungsvariablen ------------------------------------------------
-step "7/15 Umgebungsvariablen (backend/.env)"
+# ---------- 7. Datenbank und Umgebungsvariablen ------------------------------------
+step "7/15 Datenbank auf diesem Server einrichten (backend/.env)"
 ENV_FILE="$APP_DIR/backend/.env"
+DB_NAME="${DB_NAME:-startup_sim}"
+
 write_env() {
-  echo "  Datenbank anlegen (falls noch nicht geschehen): CloudPanel → Databases → Add Database"
-  echo "  oder: clpctl db:add --domainName=<domain> --databaseName=startup_sim --databaseUserName=startup_sim --databaseUserPassword='<passwort>'"
-  ask DB_HOST "MySQL-Host" "127.0.0.1"
-  ask DB_PORT "MySQL-Port" "3306"
-  ask DB_NAME "Datenbankname" "startup_sim"
-  ask DB_USER "Datenbankbenutzer" "startup_sim"
-  ask DB_PASSWORD "Datenbankpasswort" "" secret
-  [[ -n "$DB_PASSWORD" ]] || fail "Ein Datenbankpasswort ist erforderlich."
   ENC_PW=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_PASSWORD")
   ENC_USER=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_USER")
   JWT_SECRET=$(openssl rand -hex 48)
@@ -198,24 +197,96 @@ EOF
   chmod 600 "$ENV_FILE"
   ok "backend/.env geschrieben (Rechte 600)"
 }
-if [[ -f "$ENV_FILE" ]]; then
-  warn "backend/.env existiert bereits – wird NICHT überschrieben."
+
+ask_db_manually() {
+  echo "  Bitte die Zugangsdaten einer vorhandenen Datenbank angeben (CloudPanel → Databases)."
+  unset DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD
+  ask DB_HOST "MySQL-Host" "127.0.0.1"
+  ask DB_PORT "MySQL-Port" "3306"
+  ask DB_NAME "Datenbankname" "startup_sim"
+  ask DB_USER "Datenbankbenutzer" "startup_sim"
+  ask DB_PASSWORD "Datenbankpasswort" "" secret
+  [[ -n "$DB_PASSWORD" ]] || fail "Ein Datenbankpasswort ist erforderlich."
+}
+
+# Verwaltungszugang zum lokalen MySQL/MariaDB finden: erst root über den Socket,
+# dann der Master-Zugang von CloudPanel. Das Passwort steht nur in einer
+# temporären Datei mit Rechten 600 und taucht nicht in der Prozessliste auf.
+MYSQL_ADMIN_CNF=""
+cleanup_admin_cnf() { if [[ -n "$MYSQL_ADMIN_CNF" ]]; then rm -f "$MYSQL_ADMIN_CNF"; fi; }
+trap cleanup_admin_cnf EXIT
+mysql_admin() { mysql --defaults-extra-file="$MYSQL_ADMIN_CNF" --batch --skip-column-names "$@"; }
+find_mysql_admin() {
+  command -v mysql >/dev/null || return 1
+  MYSQL_ADMIN_CNF=$(mktemp); chmod 600 "$MYSQL_ADMIN_CNF"
+  printf '[client]\nuser=root\n' > "$MYSQL_ADMIN_CNF"
+  if mysql_admin -e 'SELECT 1' >/dev/null 2>&1; then ok "Datenbankzugang: root über lokalen Socket"; return 0; fi
+  if command -v clpctl >/dev/null; then
+    local row h p u pw
+    # Ausgabe ist eine Tabelle: | Host | Port | User | Password | – erste Datenzeile verwenden
+    row=$(clpctl db:show:master-credentials 2>/dev/null | grep '^|' | sed -n '2p' || true)
+    if [[ -n "$row" ]]; then
+      IFS='|' read -r _ h p u pw _ <<<"$row"
+      h=$(xargs <<<"$h"); p=$(xargs <<<"$p"); u=$(xargs <<<"$u"); pw=$(sed 's/^ *//;s/ *$//' <<<"$pw")
+      printf '[client]\nhost=%s\nport=%s\nuser=%s\npassword="%s"\n' "${h:-127.0.0.1}" "${p:-3306}" "$u" "$pw" > "$MYSQL_ADMIN_CNF"
+      if mysql_admin -e 'SELECT 1' >/dev/null 2>&1; then ok "Datenbankzugang: CloudPanel-Master-Zugang"; return 0; fi
+    fi
+  fi
+  return 1
+}
+
+provision_local_db() {
+  DB_HOST=127.0.0.1
+  DB_PORT=$(mysql_admin -e 'SELECT @@port' 2>/dev/null || echo 3306)
+  DB_USER="${DB_USER:-startup_sim}"
+  DB_PASSWORD=$(openssl rand -hex 24)
+  mysql_admin <<SQL
+CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
+CREATE USER IF NOT EXISTS '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+ALTER USER '${DB_USER}'@'localhost' IDENTIFIED BY '${DB_PASSWORD}';
+ALTER USER '${DB_USER}'@'127.0.0.1' IDENTIFIED BY '${DB_PASSWORD}';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'localhost';
+GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${DB_USER}'@'127.0.0.1';
+FLUSH PRIVILEGES;
+SQL
+  ok "Datenbank '${DB_NAME}' und Benutzer '${DB_USER}' auf diesem Server eingerichtet (Passwort zufällig erzeugt)"
+}
+
+db_check() { (cd "$APP_DIR/backend" && as_app npm run --silent db:check); }
+
+as_app npm run build:backend
+if [[ -f "$ENV_FILE" ]] && db_check; then
+  ok "Vorhandene backend/.env funktioniert – bleibt unverändert."
 else
+  if [[ -f "$ENV_FILE" ]]; then
+    warn "Die vorhandene backend/.env funktioniert nicht."
+    confirm "Datenbank automatisch einrichten und backend/.env neu schreiben?" y || fail "Abgebrochen – backend/.env bitte manuell korrigieren."
+  fi
+  if [[ -n "${DB_PASSWORD:-}" ]]; then
+    DB_HOST="${DB_HOST:-127.0.0.1}"; DB_PORT="${DB_PORT:-3306}"; DB_USER="${DB_USER:-startup_sim}"
+    ok "Datenbankwerte aus Umgebungsvariablen übernommen"
+  elif find_mysql_admin; then
+    provision_local_db
+  else
+    command -v mysql >/dev/null || warn "Kein MySQL/MariaDB-Client gefunden – läuft auf diesem Server eine Datenbank?"
+    warn "Kein automatischer Verwaltungszugang zur lokalen Datenbank möglich."
+    ask_db_manually
+  fi
   write_env
 fi
 
 # ---------- 8. Datenbankverbindung ----------------------------------------------
-step "8/15 Backend bauen und Datenbankverbindung prüfen"
-as_app npm run build:backend
+step "8/15 Datenbankverbindung prüfen"
 cd "$APP_DIR/backend"
 for attempt in 1 2 3; do
   if as_app npm run --silent db:check; then break; fi
   if [[ "$attempt" == "3" || "$ASSUME_YES" == "1" ]]; then
-    fail "Keine Verbindung zur Datenbank. Zugangsdaten in backend/.env prüfen und install.sh erneut starten."
+    fail "Keine Verbindung zur Datenbank. Ausgabe oben prüfen und install.sh erneut starten."
   fi
-  confirm "Datenbank-Zugangsdaten neu eingeben (backend/.env wird ersetzt)?" y \
-    || fail "Keine Verbindung zur Datenbank. Zugangsdaten in backend/.env prüfen und install.sh erneut starten."
-  unset DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD
+  confirm "Datenbank-Zugangsdaten von Hand eingeben (backend/.env wird ersetzt)?" y \
+    || fail "Keine Verbindung zur Datenbank. Ausgabe oben prüfen und install.sh erneut starten."
+  ask_db_manually
   write_env
 done
 

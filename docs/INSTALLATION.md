@@ -32,18 +32,14 @@ Ausgelegt auf einen kleinen VPS (**3 GB RAM, 40 GB Speicher**), auf dem CloudPan
 | Backups | die letzten 7 |
 | Spieldaten | Monatswerte statt Tageswerte, alte Kontobewegungen und Ereignisse werden gelöscht |
 
-## 1. Datenbank anlegen
+## 1. Datenbank
 
-CloudPanel → *Databases* → *Add Database* (Name z. B. `startup_sim`, Benutzer `startup_sim`), oder per CLI:
-
-```bash
-clpctl db:add --domainName=<eine-bestehende-cloudpanel-site> --databaseName=startup_sim --databaseUserName=startup_sim --databaseUserPassword='SICHERES-PASSWORT'
-```
+Nichts zu tun: `install.sh` legt Datenbank `startup_sim` und Benutzer `startup_sim` selbst auf dem MySQL dieses Servers an (Zugang über den root-Socket oder den CloudPanel-Master-Zugang `clpctl db:show:master-credentials`). Das Passwort wird zufällig erzeugt und nur in `backend/.env` (Rechte 600) gespeichert. Nur wenn kein automatischer Zugang möglich ist, fragt das Skript nach den Zugangsdaten.
 
 ## 2. Installation
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/mosi-pro/startup-game/main/scripts/install.sh -o install.sh
+curl -fsSL https://raw.githubusercontent.com/mosi-pro/startup-game/HEAD/scripts/install.sh -o install.sh
 sudo bash install.sh
 ```
 
@@ -57,8 +53,8 @@ sudo bash install.sh
 | 3 | Node.js ≥ 22 prüfen – Installation nur nach Rückfrage | nein |
 | 4 | Systembenutzer `startupsim`, Ordner `/opt/startup-simulator` | bricht ab, wenn Ordner nicht leer |
 | 5–6 | Repository klonen, `npm ci` nur für Spielserver-Pakete | – |
-| 7 | `backend/.env` erzeugen (DB-Zugang, zufälliges JWT-Secret, Rechte 600) | **nie** – vorhandene `.env` bleibt |
-| 8–11 | Build, DB-Verbindung, Migrationen, Stammdaten, npm-Cache leeren | – |
+| 7 | Datenbank und Benutzer lokal anlegen, `backend/.env` erzeugen (zufällige Passwörter, Rechte 600) | eine funktionierende `.env` bleibt; eine defekte nur nach Rückfrage |
+| 8–11 | DB-Verbindung prüfen, Migrationen, Stammdaten, npm-Cache leeren | – |
 | 12–13 | systemd-Dienst `startup-simulator` (mit Speicherlimit) starten, Healthcheck | Unit nur nach Rückfrage |
 | 14 | Nginx-Serverblock nur für `62.83.118.174` → `127.0.0.1:3100` (inkl. WebSockets) | nur nach Rückfrage, nur wenn noch keiner existiert; bei fehlgeschlagenem `nginx -t` wird die Datei wieder entfernt |
 | 15 | journald auf 300 MB begrenzen | nur nach Rückfrage, nur wenn noch keine Grenze existiert |
