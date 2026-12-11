@@ -141,7 +141,7 @@ else
   mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
   # Zugangsdaten sicher aus DATABASE_URL lesen (ohne sie im Prozesslisting zu zeigen)
   eval "$(cd "$APP_DIR/backend" && node -e '
-    require("dotenv").config();
+    require("dotenv").config({ quiet: true });
     const u = new URL(process.env.DATABASE_URL);
     const q = (s) => "\x27" + String(s).replace(/\x27/g, "\x27\\\x27\x27") + "\x27";
     console.log("DB_HOST=" + q(u.hostname));
@@ -164,7 +164,6 @@ fi
 # ---------- 3. Neue Version abrufen -------------------------------------------------------
 step "3/9 Neue Version von GitHub abrufen"
 mkdir -p "$STATE_DIR"; chown "$APP_USER:$APP_USER" "$STATE_DIR"
-echo "$CURRENT" > "$STATE_DIR/previous_commit"
 git_app fetch --tags --prune origin
 if [[ -z "$REF" ]]; then
   BRANCH=$(git_app rev-parse --abbrev-ref HEAD)
@@ -179,6 +178,8 @@ if [[ "$NEW" == "$CURRENT" ]]; then
   ok "Bereits aktuell ($CURRENT_DESC). Nichts zu tun."
   exit 0
 fi
+# Rücksprungpunkt erst speichern, wenn sich der Code tatsächlich ändert
+echo "$CURRENT" > "$STATE_DIR/previous_commit"
 ok "Aktualisiere $CURRENT_DESC → $(git_app describe --tags --always)"
 git_app log --oneline "$CURRENT..$NEW" | head -20 | sed 's/^/    /'
 
