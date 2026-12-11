@@ -40,7 +40,7 @@ Nichts zu tun. Läuft auf dem Server noch keine Datenbank, installiert `install.
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mosi-pro/startup-game/HEAD/scripts/install.sh -o install.sh
-sudo bash install.sh
+sudo bash install.sh --yes      # vollautomatisch, ohne Rückfragen
 ```
 
 > **Privates Repository:** `raw.githubusercontent.com` und `git clone` benötigen dann Zugangsdaten. Am einfachsten: Repository einmalig mit einem Deploy-Key/Token klonen und das Skript daraus starten, z. B.

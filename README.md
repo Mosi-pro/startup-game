@@ -28,7 +28,7 @@ Installation auf dem VPS (Debian 13, CloudPanel):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mosi-pro/startup-game/HEAD/scripts/install.sh -o install.sh
-sudo bash install.sh
+sudo bash install.sh --yes      # vollautomatisch, ohne Rückfragen
 ```
 
 Das Skript legt die Datenbank selbst auf dem Server an (keine Eingaben nötig), installiert nur Spielserver-Pakete, richtet Dienst (mit Speicherlimit), Datenbankschema, Nginx-Weiterleitung für die IP und eine Protokollgrößen-Grenze ein – jeweils mit Rückfrage. Details, Updates und Backups: [docs/INSTALLATION.md](docs/INSTALLATION.md).

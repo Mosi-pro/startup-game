@@ -246,7 +246,7 @@ ensure_db_server() {
   confirm "MariaDB (Datenbank aus Debian) installieren und starten? Sie ist nur lokal erreichbar." y \
     || return 1
   DEBIAN_FRONTEND=noninteractive apt-get update -qq
-  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-server mariadb-client
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-server mariadb-client >/dev/null
   # Kompatibilitätsnamen (mysql, mysqldump) – in Debian 13 ein eigenes Paket
   DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-client-compat >/dev/null 2>&1 || true
   systemctl enable --now mariadb
@@ -410,7 +410,9 @@ if ! command -v nginx >/dev/null; then
   if command -v ss >/dev/null && ss -ltn 2>/dev/null | grep -qE '[:.]80[[:space:]]'; then
     warn "Port 80 ist von einem anderen Programm belegt – Nginx wird nicht installiert."
   elif confirm "Nginx ist nicht installiert. Jetzt installieren (für http://${SERVER_IP})?" y; then
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx >/dev/null || true
+    # Ohne IPv6 startet die Debian-Standardseite nicht (listen [::]:80) – nur in der frisch installierten Datei anpassen
+    [[ -e /proc/net/if_inet6 ]] || sed -i '/listen \[::\]/d' /etc/nginx/sites-available/default 2>/dev/null || true
     systemctl enable --now nginx
     ok "Nginx installiert"
   fi
@@ -425,6 +427,7 @@ elif grep -rqsF -- "server_name ${SERVER_IP}" /etc/nginx/ 2>/dev/null; then
   warn "Bitte dort auf 127.0.0.1:${APP_PORT} weiterleiten (inkl. WebSocket-Header, siehe docs/nginx/startup-simulator-ip.conf)."
 elif confirm "Nginx-Serverblock für http://${SERVER_IP} → 127.0.0.1:${APP_PORT} anlegen ($NGINX_CONF)?" y; then
   sed -e "s/__SERVER_IP__/${SERVER_IP}/g" -e "s/__PORT__/${APP_PORT}/g" "$APP_DIR/docs/nginx/startup-simulator-ip.conf" > "$NGINX_CONF"
+  [[ -e /proc/net/if_inet6 ]] || sed -i '/listen \[::\]/d' "$NGINX_CONF"
   if nginx -t 2>/tmp/startup-sim-nginx.log; then
     systemctl reload nginx
     ok "Nginx neu geladen – Spiel erreichbar unter http://${SERVER_IP}/"
