@@ -131,10 +131,15 @@ if ! id "$APP_USER" >/dev/null 2>&1; then
 else
   ok "Benutzer $APP_USER existiert"
 fi
+RESUME=0
 if [[ -d "$APP_DIR/.git" ]]; then
-  fail "$APP_DIR enthält bereits eine Installation. Für Aktualisierungen bitte scripts/update.sh verwenden."
-fi
-if [[ -d "$APP_DIR" ]] && find "$APP_DIR" -mindepth 1 -maxdepth 1 ! -name .npm | grep -q .; then
+  if [[ -f "/etc/systemd/system/${SERVICE_NAME}.service" ]]; then
+    fail "$APP_DIR enthält bereits eine Installation. Für Aktualisierungen bitte scripts/update.sh verwenden."
+  fi
+  warn "In $APP_DIR liegt eine abgebrochene Installation (noch kein Dienst eingerichtet)."
+  confirm "Installation fortsetzen? (backend/.env bleibt erhalten)" y || fail "Abgebrochen."
+  RESUME=1
+elif [[ -d "$APP_DIR" ]] && find "$APP_DIR" -mindepth 1 -maxdepth 1 ! -name .npm | grep -q .; then
   fail "$APP_DIR existiert und ist nicht leer. Bitte anderen Ordner wählen (--dir)."
 fi
 mkdir -p "$APP_DIR"
@@ -143,7 +148,12 @@ ok "$APP_DIR bereit"
 
 # ---------- 5. Repository klonen -----------------------------------------------
 step "5/15 Repository klonen"
-runuser -u "$APP_USER" -- git clone --branch "$BRANCH" --depth 50 "$REPO_URL" "$APP_DIR"
+if [[ "$RESUME" == "1" ]]; then
+  runuser -u "$APP_USER" -- git -C "$APP_DIR" fetch --depth 50 origin "$BRANCH"
+  runuser -u "$APP_USER" -- git -C "$APP_DIR" reset --hard FETCH_HEAD
+else
+  runuser -u "$APP_USER" -- git clone --branch "$BRANCH" --depth 50 "$REPO_URL" "$APP_DIR"
+fi
 ok "Version: $(runuser -u "$APP_USER" -- git -C "$APP_DIR" describe --tags --always 2>/dev/null)"
 
 # ---------- 6. Dependencies -----------------------------------------------------
@@ -157,9 +167,7 @@ ok "npm-Pakete installiert"
 # ---------- 7. Umgebungsvariablen ------------------------------------------------
 step "7/15 Umgebungsvariablen (backend/.env)"
 ENV_FILE="$APP_DIR/backend/.env"
-if [[ -f "$ENV_FILE" ]]; then
-  warn "backend/.env existiert bereits – wird NICHT überschrieben."
-else
+write_env() {
   echo "  Datenbank anlegen (falls noch nicht geschehen): CloudPanel → Databases → Add Database"
   echo "  oder: clpctl db:add --domainName=<domain> --databaseName=startup_sim --databaseUserName=startup_sim --databaseUserPassword='<passwort>'"
   ask DB_HOST "MySQL-Host" "127.0.0.1"
@@ -189,13 +197,27 @@ EOF
   chown "$APP_USER:$APP_USER" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
   ok "backend/.env geschrieben (Rechte 600)"
+}
+if [[ -f "$ENV_FILE" ]]; then
+  warn "backend/.env existiert bereits – wird NICHT überschrieben."
+else
+  write_env
 fi
 
 # ---------- 8. Datenbankverbindung ----------------------------------------------
 step "8/15 Backend bauen und Datenbankverbindung prüfen"
 as_app npm run build:backend
 cd "$APP_DIR/backend"
-as_app npm run db:check || fail "Keine Verbindung zur Datenbank. Zugangsdaten in backend/.env prüfen."
+for attempt in 1 2 3; do
+  if as_app npm run --silent db:check; then break; fi
+  if [[ "$attempt" == "3" || "$ASSUME_YES" == "1" ]]; then
+    fail "Keine Verbindung zur Datenbank. Zugangsdaten in backend/.env prüfen und install.sh erneut starten."
+  fi
+  confirm "Datenbank-Zugangsdaten neu eingeben (backend/.env wird ersetzt)?" y \
+    || fail "Keine Verbindung zur Datenbank. Zugangsdaten in backend/.env prüfen und install.sh erneut starten."
+  unset DB_HOST DB_PORT DB_NAME DB_USER DB_PASSWORD
+  write_env
+done
 
 # ---------- 9. Migrationen --------------------------------------------------------
 step "9/15 Datenbankmigrationen ausführen"
