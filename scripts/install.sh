@@ -13,7 +13,9 @@
 #   --dir PFAD          Installationsziel  (APP_DIR,   Standard: /opt/startup-simulator)
 #   --user NAME         Systembenutzer     (APP_USER,  Standard: startupsim)
 #   --port PORT         Interner App-Port  (APP_PORT,  Standard: 3100)
-#   --yes               Rückfragen mit "Ja" beantworten (nicht interaktiv;
+#   --yes               vollautomatisch: jede Rückfrage mit ihrer sicheren
+#                       Voreinstellung beantworten (bestehende Konfigurationen
+#                       werden dabei nicht überschrieben;
 #                       Datenbankwerte optional per DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD)
 #
 # Datenbank: Das Skript legt Datenbank und Benutzer selbst auf dem lokalen
@@ -62,7 +64,8 @@ warn()  { echo "  ${C_YELLOW}!${C_RESET} $*"; }
 fail()  { echo "  ${C_RED}✖ $*${C_RESET}" >&2; exit 1; }
 confirm() {
   local q="$1" def="${2:-n}" a
-  if [[ "$ASSUME_YES" == "1" ]]; then return 0; fi
+  # --yes: jede Frage mit ihrer (sicheren) Voreinstellung beantworten
+  if [[ "$ASSUME_YES" == "1" ]]; then echo "  ? $q → $( [[ $def == y ]] && echo Ja || echo Nein) (automatisch)"; [[ $def == y ]]; return; fi
   read -r -p "  ? $q [$( [[ $def == y ]] && echo 'J/n' || echo 'j/N')] " a || true
   a="${a:-$def}"; [[ "$a" =~ ^[JjYy] ]]
 }
@@ -117,7 +120,7 @@ step "3/15 Node.js prüfen"
 node_major() { node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'; }
 if ! command -v node >/dev/null || (( $(node_major) < REQUIRED_NODE_MAJOR )); then
   warn "Node.js >= ${REQUIRED_NODE_MAJOR} wird benötigt (gefunden: $(node -v 2>/dev/null || echo 'keins'))."
-  if confirm "Node.js ${REQUIRED_NODE_MAJOR} LTS aus dem offiziellen NodeSource-Repository installieren?" n; then
+  if confirm "Node.js ${REQUIRED_NODE_MAJOR} LTS aus dem offiziellen NodeSource-Repository installieren?" y; then
     curl -fsSL "https://deb.nodesource.com/setup_${REQUIRED_NODE_MAJOR}.x" | bash -
     apt-get install -y -qq nodejs
   else
@@ -404,7 +407,16 @@ NGINX_CONF="/etc/nginx/sites-enabled/startup-simulator.conf"
 NGINX_DONE=0
 [[ "$CLOUDPANEL" == "1" ]] && echo "  CloudPanel erkannt: Der neue Block gilt nur für Anfragen an ${SERVER_IP}; CloudPanel-Sites bleiben unberührt."
 if ! command -v nginx >/dev/null; then
-  warn "Nginx nicht gefunden – bitte manuell einrichten (docs/nginx/startup-simulator-ip.conf)."
+  if command -v ss >/dev/null && ss -ltn 2>/dev/null | grep -qE '[:.]80[[:space:]]'; then
+    warn "Port 80 ist von einem anderen Programm belegt – Nginx wird nicht installiert."
+  elif confirm "Nginx ist nicht installiert. Jetzt installieren (für http://${SERVER_IP})?" y; then
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nginx
+    systemctl enable --now nginx
+    ok "Nginx installiert"
+  fi
+fi
+if ! command -v nginx >/dev/null; then
+  warn "Nginx nicht verfügbar – bitte manuell einrichten (docs/nginx/startup-simulator-ip.conf)."
 elif [[ -e "$NGINX_CONF" ]]; then
   warn "$NGINX_CONF existiert bereits – wird nicht verändert."
   NGINX_DONE=1
@@ -444,10 +456,17 @@ fi
 
 # ---------- Abschluss ------------------------------------------------------------------
 echo
+ADMIN_INFO=""
 if confirm "Jetzt ein Administratorkonto anlegen?" y; then
-  ask ADMIN_EMAIL "Admin-E-Mail" ""
+  ask ADMIN_EMAIL "Admin-E-Mail" "admin@startup-simulator.local"
   ask ADMIN_NAME "Admin-Benutzername" "admin"
-  cd "$APP_DIR/backend" && as_app npm run admin:create -- "$ADMIN_EMAIL" "$ADMIN_NAME"
+  if ADMIN_OUT=$(cd "$APP_DIR/backend" && as_app npm run --silent admin:create -- "$ADMIN_EMAIL" "$ADMIN_NAME" 2>&1); then
+    echo "$ADMIN_OUT"
+    ADMIN_INFO=$(grep -E "angelegt|Administrator|Passwort" <<<"$ADMIN_OUT" | sed 's/^ */    /' || true)
+  else
+    echo "$ADMIN_OUT" >&2
+    warn "Administrator konnte nicht angelegt werden – später: cd $APP_DIR/backend && sudo -u $APP_USER npm run admin:create -- <email> <name>"
+  fi
 fi
 
 NGINX_HINT=""
@@ -458,6 +477,9 @@ ${C_BOLD}${C_GREEN}Installation abgeschlossen.${C_RESET}
 
   Spielserver:  http://${SERVER_IP}/ ${NGINX_HINT}
   Spieler starten die Windows-App – sie verbindet sich automatisch mit ${SERVER_IP}.
+
+  Admin-Login (im Spiel):
+${ADMIN_INFO:-    – kein neues Konto angelegt –}
 
   Dienst:   systemctl status ${SERVICE_NAME}
   Logs:     journalctl -u ${SERVICE_NAME} -f
