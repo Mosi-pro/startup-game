@@ -138,7 +138,8 @@ step "2/9 Datenbank-Backup erstellen"
 if [[ "$SKIP_BACKUP" == "1" ]]; then
   warn "Backup übersprungen (--skip-backup)"
 else
-  command -v mysqldump >/dev/null || fail "mysqldump fehlt (apt install default-mysql-client). Alternativ --skip-backup (nicht empfohlen)."
+  DUMP_BIN=$(command -v mysqldump || command -v mariadb-dump || true)
+  [[ -n "$DUMP_BIN" ]] || fail "mysqldump fehlt (apt install default-mysql-client). Alternativ --skip-backup (nicht empfohlen)."
   mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
   # Zugangsdaten sicher aus DATABASE_URL lesen (ohne sie im Prozesslisting zu zeigen)
   eval "$(cd "$APP_DIR/backend" && node -e '
@@ -152,7 +153,7 @@ else
     console.log("DB_NAME=" + q(u.pathname.slice(1)));
   ')"
   BACKUP_FILE="$BACKUP_DIR/${DB_NAME}-$(date +%Y%m%d-%H%M%S)-${CURRENT:0:8}.sql.gz"
-  MYSQL_PWD="$DB_PASS" mysqldump --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" \
+  MYSQL_PWD="$DB_PASS" "$DUMP_BIN" --host="$DB_HOST" --port="$DB_PORT" --user="$DB_USER" \
     --single-transaction --routines --triggers --no-tablespaces "$DB_NAME" | gzip > "$BACKUP_FILE"
   [[ -s "$BACKUP_FILE" ]] || fail "Backup-Datei ist leer."
   chmod 600 "$BACKUP_FILE"

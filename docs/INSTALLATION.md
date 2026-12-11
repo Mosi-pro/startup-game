@@ -34,7 +34,7 @@ Ausgelegt auf einen kleinen VPS (**3 GB RAM, 40 GB Speicher**), auf dem CloudPan
 
 ## 1. Datenbank
 
-Nichts zu tun: `install.sh` legt Datenbank `startup_sim` und Benutzer `startup_sim` selbst auf dem MySQL dieses Servers an (Zugang über den root-Socket oder den CloudPanel-Master-Zugang `clpctl db:show:master-credentials`). Das Passwort wird zufällig erzeugt und nur in `backend/.env` (Rechte 600) gespeichert. Nur wenn kein automatischer Zugang möglich ist, fragt das Skript nach den Zugangsdaten.
+Nichts zu tun. Läuft auf dem Server noch keine Datenbank, installiert `install.sh` nach Rückfrage **MariaDB** aus Debian (nur lokal erreichbar; das Spiel ist mit MariaDB 11.8 und MySQL 8 getestet). Anschließend legt es Datenbank `startup_sim` und Benutzer `startup_sim` selbst auf dem MySQL dieses Servers an (Zugang über den root-Socket oder den CloudPanel-Master-Zugang `clpctl db:show:master-credentials`). Das Passwort wird zufällig erzeugt und nur in `backend/.env` (Rechte 600) gespeichert. Nur wenn kein automatischer Zugang möglich ist, fragt das Skript nach den Zugangsdaten.
 
 ## 2. Installation
 

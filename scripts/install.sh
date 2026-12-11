@@ -110,7 +110,7 @@ if ((${#MISSING[@]})); then
   apt-get update -qq && apt-get install -y -qq "${MISSING[@]}"
 fi
 ok "git, curl, openssl vorhanden"
-if command -v mysqldump >/dev/null; then ok "mysqldump vorhanden (für Backups in update.sh)"; else warn "mysqldump fehlt – update.sh benötigt es für Datenbank-Backups (Paket: default-mysql-client oder mysql-client)"; fi
+if command -v mysqldump >/dev/null || command -v mariadb-dump >/dev/null; then ok "mysqldump vorhanden (für Backups in update.sh)"; else warn "mysqldump fehlt noch – wird bei Bedarf mit der Datenbank installiert"; fi
 
 # ---------- 3. Node.js ----------------------------------------------------------
 step "3/15 Node.js prüfen"
@@ -212,12 +212,51 @@ ask_db_manually() {
 # Verwaltungszugang zum lokalen MySQL/MariaDB finden: erst root über den Socket,
 # dann der Master-Zugang von CloudPanel. Das Passwort steht nur in einer
 # temporären Datei mit Rechten 600 und taucht nicht in der Prozessliste auf.
+# Läuft auf diesem Server ein MySQL/MariaDB? Wenn nein: MariaDB aus Debian installieren
+# (nach Rückfrage). Fehlt nur das Kommandozeilenprogramm, wird es nachinstalliert.
+MYSQL_BIN=""
+detect_mysql_bin() {
+  if command -v mysql >/dev/null; then MYSQL_BIN=mysql
+  elif command -v mariadb >/dev/null; then MYSQL_BIN=mariadb
+  else MYSQL_BIN=""; fi
+}
+db_server_running() {
+  local u
+  for u in mysql mariadb mysqld; do systemctl is-active --quiet "$u" 2>/dev/null && return 0; done
+  command -v ss >/dev/null && ss -ltn 2>/dev/null | grep -qE '[:.]3306[[:space:]]' && return 0
+  return 1
+}
+ensure_db_server() {
+  detect_mysql_bin
+  if db_server_running; then
+    ok "Datenbankserver läuft"
+    if [[ -z "$MYSQL_BIN" ]]; then
+      warn "Datenbankserver läuft, aber das Programm 'mysql' fehlt."
+      if confirm "MySQL/MariaDB-Client mit apt installieren (default-mysql-client)?" y; then
+        apt-get update -qq && apt-get install -y -qq default-mysql-client
+        detect_mysql_bin
+      fi
+    fi
+    return 0
+  fi
+  warn "Auf diesem Server läuft keine Datenbank (MySQL/MariaDB)."
+  confirm "MariaDB (Datenbank aus Debian) installieren und starten? Sie ist nur lokal erreichbar." y \
+    || return 1
+  DEBIAN_FRONTEND=noninteractive apt-get update -qq
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-server mariadb-client
+  # Kompatibilitätsnamen (mysql, mysqldump) – in Debian 13 ein eigenes Paket
+  DEBIAN_FRONTEND=noninteractive apt-get install -y -qq mariadb-client-compat >/dev/null 2>&1 || true
+  systemctl enable --now mariadb
+  detect_mysql_bin
+  ok "MariaDB installiert und gestartet ($($MYSQL_BIN --version 2>/dev/null | head -1))"
+}
+
 MYSQL_ADMIN_CNF=""
 cleanup_admin_cnf() { if [[ -n "$MYSQL_ADMIN_CNF" ]]; then rm -f "$MYSQL_ADMIN_CNF"; fi; }
 trap cleanup_admin_cnf EXIT
-mysql_admin() { mysql --defaults-extra-file="$MYSQL_ADMIN_CNF" --batch --skip-column-names "$@"; }
+mysql_admin() { "$MYSQL_BIN" --defaults-extra-file="$MYSQL_ADMIN_CNF" --batch --skip-column-names "$@"; }
 find_mysql_admin() {
-  command -v mysql >/dev/null || return 1
+  [[ -n "$MYSQL_BIN" ]] || return 1
   MYSQL_ADMIN_CNF=$(mktemp); chmod 600 "$MYSQL_ADMIN_CNF"
   printf '[client]\nuser=root\n' > "$MYSQL_ADMIN_CNF"
   if mysql_admin -e 'SELECT 1' >/dev/null 2>&1; then ok "Datenbankzugang: root über lokalen Socket"; return 0; fi
@@ -266,10 +305,9 @@ else
   if [[ -n "${DB_PASSWORD:-}" ]]; then
     DB_HOST="${DB_HOST:-127.0.0.1}"; DB_PORT="${DB_PORT:-3306}"; DB_USER="${DB_USER:-startup_sim}"
     ok "Datenbankwerte aus Umgebungsvariablen übernommen"
-  elif find_mysql_admin; then
+  elif ensure_db_server && find_mysql_admin; then
     provision_local_db
   else
-    command -v mysql >/dev/null || warn "Kein MySQL/MariaDB-Client gefunden – läuft auf diesem Server eine Datenbank?"
     warn "Kein automatischer Verwaltungszugang zur lokalen Datenbank möglich."
     ask_db_manually
   fi

@@ -17,6 +17,7 @@
 - Finanzamt: USt-Voranmeldung, Jahreserklärungen (USt, GewSt, ESt/KSt), Bescheide, Vorauszahlungen, Schätzung, Zuschläge, Zwangsgeld, Mahnung, Vollstreckung, Kontopfändung, SEPA-Lastschrift
 - Posteingang mit Briefen aller Behörden
 - Prognosen, Preis-Szenarien, BWA und Steuervorschau werden auf dem PC berechnet
+- `install.sh`: richtet die Datenbank selbst ein (installiert bei Bedarf MariaDB, legt Datenbank und Benutzer an), setzt abgebrochene Installationen fort
 - `install.sh`: Nginx-Serverblock für die IP (mit Rückfrage und `nginx -t`), journald-Grenze
 
 ## [0.1.0] – Phase 1
