@@ -1,0 +1,25 @@
+{
+  "name": "startup-simulator-desktop",
+  "productName": "STARTUP SIMULATOR",
+  "version": "0.1.0",
+  "description": "STARTUP SIMULATOR – Windows-Desktop-Client",
+  "author": "STARTUP SIMULATOR Team",
+  "private": true,
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "npm run build && cross-env STARTUP_SIM_DEV_URL=http://localhost:5173 electron .",
+    "start": "npm run build && electron .",
+    "dist:win": "npm run build && electron-builder --win --x64 --publish never",
+    "dist:win:portable": "npm run build && electron-builder --win portable --x64 --publish never",
+    "dist:dir": "npm run build && electron-builder --dir --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.0",
+    "cross-env": "^10.0.0",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "typescript": "^5.9.0"
+  }
+}

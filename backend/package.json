@@ -16,7 +16,8 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:prod": "node dist/prisma/seed.js",
     "admin:create": "node dist/scripts/createAdmin.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db:check": "node dist/scripts/dbCheck.js"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "7.10.1",

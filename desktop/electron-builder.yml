@@ -1,0 +1,48 @@
+# STARTUP SIMULATOR – Windows-Build (electron-builder)
+# Ergebnis: ../release/STARTUP-SIMULATOR-Setup.exe und ../release/STARTUP-SIMULATOR-Portable.exe
+appId: de.startupsimulator.desktop
+productName: STARTUP SIMULATOR
+copyright: Copyright © 2026 STARTUP SIMULATOR
+electronVersion: 45.7.0
+directories:
+  output: ../release
+  buildResources: build-resources
+files:
+  - dist/**/*
+  - renderer/**/*
+  - splash.html
+  - build-resources/icon.png
+  - config/**/*
+  - package.json
+  - "!**/*.map"
+extraMetadata:
+  main: dist/main.js
+npmRebuild: false
+nodeGypRebuild: false
+asar: true
+forceCodeSigning: false
+win:
+  icon: build-resources/icon.ico
+  executableName: STARTUP SIMULATOR
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+  # Code-Signing ist optional: Wenn CSC_LINK / CSC_KEY_PASSWORD gesetzt sind, wird signiert.
+  # Ohne Zertifikat wird unsigniert gebaut.
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: STARTUP SIMULATOR
+  uninstallDisplayName: STARTUP SIMULATOR
+  installerIcon: build-resources/icon.ico
+  uninstallerIcon: build-resources/icon.ico
+  artifactName: STARTUP-SIMULATOR-Setup.${ext}
+  deleteAppDataOnUninstall: false
+portable:
+  artifactName: STARTUP-SIMULATOR-Portable.${ext}

@@ -1,0 +1,176 @@
+name: Release
+
+# Ein Release wird durch einen Versions-Tag ausgelöst:
+#   git tag v0.2.0 && git push origin v0.2.0
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Bestehender Tag, für den ein Release erstellt werden soll (z. B. v0.1.0)'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  verify:
+    name: Tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: startup_sim_test
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -proot" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DATABASE_URL: mysql://root:root@127.0.0.1:3306/startup_sim_test
+      JWT_ACCESS_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Version prüfen (Tag == package.json == GAME_VERSION)
+        shell: bash
+        run: |
+          V="${RELEASE_TAG#v}"
+          for f in package.json backend/package.json frontend/package.json desktop/package.json shared/package.json; do
+            PV=$(node -p "require('./$f').version"); [[ "$PV" == "$V" ]] || { echo "::error::$f hat Version $PV, Tag ist $V"; exit 1; }
+          done
+          grep -q "GAME_VERSION = '$V'" shared/src/constants.ts || { echo "::error::GAME_VERSION in shared/src/constants.ts passt nicht zu $V"; exit 1; }
+      - run: npm run typecheck
+      - run: cd backend && npx prisma migrate deploy
+      - run: npm test
+
+  server-bundle:
+    name: Backend- und Frontend-Release
+    runs-on: ubuntu-latest
+    needs: verify
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - name: Pakete schnüren
+        shell: bash
+        run: |
+          mkdir -p release
+          V="${RELEASE_TAG#v}"
+          tar -czf "release/startup-simulator-frontend-$V.tar.gz" -C frontend dist
+          tar -czf "release/startup-simulator-backend-$V.tar.gz" \
+            package.json package-lock.json shared/package.json shared/dist \
+            backend/package.json backend/prisma backend/prisma.config.ts backend/dist backend/.env.example \
+            scripts docs README.md
+          cat > release/version.json <<JSON
+          {
+            "name": "STARTUP SIMULATOR",
+            "version": "$V",
+            "tag": "$RELEASE_TAG",
+            "commit": "$GITHUB_SHA",
+            "builtAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "protocolVersion": $(node --input-type=module -e "import('./shared/dist/constants.js').then(m => console.log(m.PROTOCOL_VERSION))")
+          }
+          JSON
+          (cd release && sha256sum *.tar.gz version.json > SHA256SUMS-server.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server-bundle
+          path: release/*
+
+  windows:
+    name: Windows-Setup & Portable
+    runs-on: windows-latest
+    needs: verify
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Standard-Server in den Client eintragen (optional)
+        if: ${{ vars.DEFAULT_SERVER_URL != '' }}
+        shell: bash
+        run: echo "{\"serverUrl\":\"${{ vars.DEFAULT_SERVER_URL }}\"}" > desktop/config/default-server.json
+      - name: Code-Signing aktivieren (nur wenn Zertifikat hinterlegt)
+        shell: bash
+        env:
+          WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$WIN_CSC_LINK" ]]; then
+            echo "CSC_LINK=$WIN_CSC_LINK" >> "$GITHUB_ENV"
+            echo "CSC_KEY_PASSWORD=$WIN_CSC_KEY_PASSWORD" >> "$GITHUB_ENV"
+            echo "Code-Signing aktiv"
+          else
+            echo "Kein Zertifikat hinterlegt – Build wird unsigniert erstellt."
+          fi
+      - run: npm run build:windows
+      - name: Prüfsummen
+        shell: bash
+        run: cd release && sha256sum STARTUP-SIMULATOR-Setup.exe STARTUP-SIMULATOR-Portable.exe > SHA256SUMS-windows.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            release/STARTUP-SIMULATOR-Setup.exe
+            release/STARTUP-SIMULATOR-Portable.exe
+            release/SHA256SUMS-windows.txt
+
+  publish:
+    name: GitHub-Release veröffentlichen
+    runs-on: ubuntu-latest
+    needs: [server-bundle, windows]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with: { path: dist-artifacts, merge-multiple: true }
+      - name: Release-Notes erzeugen
+        shell: bash
+        run: |
+          V="${RELEASE_TAG#v}"
+          {
+            echo "## STARTUP SIMULATOR $RELEASE_TAG"
+            echo
+            # Abschnitt aus CHANGELOG.md übernehmen, falls vorhanden
+            awk -v v="$V" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## / && f {exit} f' CHANGELOG.md || true
+            echo
+            echo "### Downloads"
+            echo "- **STARTUP-SIMULATOR-Setup.exe** – Windows-Installer (x64) mit Desktop-Verknüpfung"
+            echo "- **STARTUP-SIMULATOR-Portable.exe** – Portable Windows-Version ohne Installation"
+            echo "- **startup-simulator-backend-$V.tar.gz / -frontend-$V.tar.gz** – Server-Builds"
+            echo
+            echo "Server-Update: \`sudo bash /opt/startup-simulator/scripts/update.sh --ref $RELEASE_TAG\`"
+            echo
+            PREV=$(git describe --tags --abbrev=0 "$RELEASE_TAG^" 2>/dev/null || true)
+            if [[ -n "$PREV" ]]; then
+              echo "### Änderungen seit $PREV"
+              git log --pretty='- %s' "$PREV..$RELEASE_TAG"
+            fi
+          } > RELEASE_NOTES.md
+          cat RELEASE_NOTES.md
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: STARTUP SIMULATOR ${{ env.RELEASE_TAG }}
+          body_path: RELEASE_NOTES.md
+          prerelease: ${{ contains(env.RELEASE_TAG, '-') }}
+          files: dist-artifacts/*

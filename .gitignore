@@ -9,3 +9,6 @@ backend/src/generated/
 desktop/build-resources/*.ico.tmp
 coverage/
 .DS_Store
+.npm/
+backups/
+.update-state/

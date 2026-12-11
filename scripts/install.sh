@@ -1,0 +1,301 @@
+#!/usr/bin/env bash
+# =============================================================================
+# STARTUP SIMULATOR – Erstinstallation auf einem VPS
+# Zielsystem: Debian 13 (Trixie), Netcup VPS, CloudPanel, Nginx, MySQL 8.4
+#
+# Aufruf (als root):
+#   curl -fsSL https://raw.githubusercontent.com/<OWNER>/<REPO>/main/scripts/install.sh -o install.sh
+#   sudo bash install.sh
+#
+# Optionen (auch als Umgebungsvariablen nutzbar):
+#   --repo URL          Git-Repository     (REPO_URL,  Standard: siehe unten)
+#   --branch NAME       Branch oder Tag    (BRANCH,    Standard: main)
+#   --dir PFAD          Installationsziel  (APP_DIR,   Standard: /opt/startup-simulator)
+#   --user NAME         Systembenutzer     (APP_USER,  Standard: startupsim)
+#   --port PORT         Interner App-Port  (APP_PORT,  Standard: 3100)
+#   --yes               Rückfragen mit "Ja" beantworten (nicht interaktiv;
+#                       Datenbankwerte dann per DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD, PUBLIC_URL)
+#
+# Grundsätze:
+#   * Bestehende Konfigurationen (.env, systemd-Unit, Nginx/CloudPanel-Vhosts)
+#     werden NIE ungefragt überschrieben.
+#   * Nginx/CloudPanel wird nicht verändert – das Skript gibt die nötigen
+#     Schritte aus (CloudPanel verwaltet seine Vhosts selbst).
+#   * Zugangsdaten landen nur in backend/.env (Rechte 600), nie im Git.
+# =============================================================================
+set -Eeuo pipefail
+
+REPO_URL="${REPO_URL:-https://github.com/mosi-pro/startup-game.git}"
+BRANCH="${BRANCH:-main}"
+APP_DIR="${APP_DIR:-/opt/startup-simulator}"
+APP_USER="${APP_USER:-startupsim}"
+APP_PORT="${APP_PORT:-3100}"
+SERVICE_NAME="startup-simulator"
+REQUIRED_NODE_MAJOR=22
+ASSUME_YES="${ASSUME_YES:-0}"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --repo) REPO_URL="$2"; shift 2 ;;
+    --branch) BRANCH="$2"; shift 2 ;;
+    --dir) APP_DIR="$2"; shift 2 ;;
+    --user) APP_USER="$2"; shift 2 ;;
+    --port) APP_PORT="$2"; shift 2 ;;
+    --yes|-y) ASSUME_YES=1; shift ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+    *) echo "Unbekannte Option: $1" >&2; exit 2 ;;
+  esac
+done
+
+# ---------- Hilfsfunktionen ---------------------------------------------------
+C_RESET=$'\e[0m'; C_BOLD=$'\e[1m'; C_GREEN=$'\e[32m'; C_YELLOW=$'\e[33m'; C_RED=$'\e[31m'; C_CYAN=$'\e[36m'
+CURRENT_STEP="Vorbereitung"
+step()  { CURRENT_STEP="$1"; echo; echo "${C_BOLD}${C_CYAN}==> $1${C_RESET}"; }
+ok()    { echo "  ${C_GREEN}✔${C_RESET} $*"; }
+warn()  { echo "  ${C_YELLOW}!${C_RESET} $*"; }
+fail()  { echo "  ${C_RED}✖ $*${C_RESET}" >&2; exit 1; }
+confirm() {
+  local q="$1" def="${2:-n}" a
+  if [[ "$ASSUME_YES" == "1" ]]; then return 0; fi
+  read -r -p "  ? $q [$( [[ $def == y ]] && echo 'J/n' || echo 'j/N')] " a || true
+  a="${a:-$def}"; [[ "$a" =~ ^[JjYy] ]]
+}
+ask() { # ask VAR "Frage" "Standard" [secret]
+  local __var="$1" q="$2" def="${3:-}" secret="${4:-}" a
+  if [[ -n "${!__var:-}" ]]; then return 0; fi
+  if [[ "$ASSUME_YES" == "1" ]]; then printf -v "$__var" '%s' "$def"; return 0; fi
+  if [[ -n "$secret" ]]; then read -r -s -p "  ? $q: " a; echo; else read -r -p "  ? $q${def:+ [$def]}: " a; fi
+  printf -v "$__var" '%s' "${a:-$def}"
+}
+as_app() { runuser -u "$APP_USER" -- env HOME="$APP_DIR" npm_config_cache="$APP_DIR/.npm" "$@"; }
+on_error() {
+  local code=$?
+  echo
+  echo "${C_RED}${C_BOLD}Installation abgebrochen im Schritt: ${CURRENT_STEP} (Exit-Code ${code}).${C_RESET}" >&2
+  echo "Bereits erledigte Schritte bleiben erhalten. Nach Behebung des Fehlers kann das Skript erneut ausgeführt werden." >&2
+  exit "$code"
+}
+trap on_error ERR
+
+[[ $EUID -eq 0 ]] || fail "Bitte als root ausführen (sudo bash install.sh)."
+
+echo "${C_BOLD}STARTUP SIMULATOR – Serverinstallation${C_RESET}"
+echo "  Repository: $REPO_URL ($BRANCH)"
+echo "  Zielordner: $APP_DIR   Benutzer: $APP_USER   Port: $APP_PORT"
+
+# ---------- 1. Debian-Version -------------------------------------------------
+step "1/13 Betriebssystem prüfen"
+. /etc/os-release
+if [[ "${ID:-}" == "debian" && "${VERSION_ID:-}" == "13" ]]; then
+  ok "Debian 13 (${VERSION_CODENAME:-trixie}) erkannt"
+else
+  warn "Erkannt: ${PRETTY_NAME:-unbekannt}. Getestet ist Debian 13."
+  confirm "Trotzdem fortfahren?" n || fail "Abgebrochen."
+fi
+if [[ -d /home/clp || -x /usr/bin/clpctl ]]; then ok "CloudPanel erkannt"; CLOUDPANEL=1; else warn "CloudPanel nicht gefunden – Nginx-Konfiguration bitte manuell (siehe docs/INSTALLATION.md)"; CLOUDPANEL=0; fi
+
+# ---------- 2. Abhängigkeiten ---------------------------------------------------
+step "2/13 Abhängigkeiten prüfen"
+MISSING=()
+for bin in git curl openssl; do command -v "$bin" >/dev/null || MISSING+=("$bin"); done
+if ((${#MISSING[@]})); then
+  warn "Fehlende Pakete: ${MISSING[*]}"
+  confirm "Mit apt installieren?" y || fail "Benötigte Pakete fehlen."
+  apt-get update -qq && apt-get install -y -qq "${MISSING[@]}"
+fi
+ok "git, curl, openssl vorhanden"
+if command -v mysqldump >/dev/null; then ok "mysqldump vorhanden (für Backups in update.sh)"; else warn "mysqldump fehlt – update.sh benötigt es für Datenbank-Backups (Paket: default-mysql-client oder mysql-client)"; fi
+
+# ---------- 3. Node.js ----------------------------------------------------------
+step "3/13 Node.js prüfen"
+node_major() { node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'; }
+if ! command -v node >/dev/null || (( $(node_major) < REQUIRED_NODE_MAJOR )); then
+  warn "Node.js >= ${REQUIRED_NODE_MAJOR} wird benötigt (gefunden: $(node -v 2>/dev/null || echo 'keins'))."
+  if confirm "Node.js ${REQUIRED_NODE_MAJOR} LTS aus dem offiziellen NodeSource-Repository installieren?" n; then
+    curl -fsSL "https://deb.nodesource.com/setup_${REQUIRED_NODE_MAJOR}.x" | bash -
+    apt-get install -y -qq nodejs
+  else
+    fail "Bitte Node.js ${REQUIRED_NODE_MAJOR}+ installieren und erneut starten."
+  fi
+fi
+ok "Node.js $(node -v), npm $(npm -v)"
+
+# ---------- 4. Projektverzeichnis & Benutzer -------------------------------------
+step "4/13 Projektverzeichnis und Systembenutzer"
+if ! id "$APP_USER" >/dev/null 2>&1; then
+  confirm "Systembenutzer '$APP_USER' anlegen?" y || fail "Benutzer wird benötigt."
+  useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
+  ok "Benutzer $APP_USER angelegt"
+else
+  ok "Benutzer $APP_USER existiert"
+fi
+if [[ -d "$APP_DIR/.git" ]]; then
+  fail "$APP_DIR enthält bereits eine Installation. Für Aktualisierungen bitte scripts/update.sh verwenden."
+fi
+if [[ -d "$APP_DIR" ]] && find "$APP_DIR" -mindepth 1 -maxdepth 1 ! -name .npm | grep -q .; then
+  fail "$APP_DIR existiert und ist nicht leer. Bitte anderen Ordner wählen (--dir)."
+fi
+mkdir -p "$APP_DIR"
+chown "$APP_USER:$APP_USER" "$APP_DIR"
+ok "$APP_DIR bereit"
+
+# ---------- 5. Repository klonen -----------------------------------------------
+step "5/13 Repository klonen"
+runuser -u "$APP_USER" -- git clone --branch "$BRANCH" --depth 50 "$REPO_URL" "$APP_DIR"
+ok "Version: $(runuser -u "$APP_USER" -- git -C "$APP_DIR" describe --tags --always 2>/dev/null)"
+
+# ---------- 6. Dependencies -----------------------------------------------------
+step "6/13 Abhängigkeiten installieren (npm ci)"
+cd "$APP_DIR"
+# Desktop-Abhängigkeiten (Electron) werden auf dem Server nicht benötigt.
+as_app env ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
+ok "npm-Pakete installiert"
+
+# ---------- 7. Umgebungsvariablen ------------------------------------------------
+step "7/13 Umgebungsvariablen (backend/.env)"
+ENV_FILE="$APP_DIR/backend/.env"
+if [[ -f "$ENV_FILE" ]]; then
+  warn "backend/.env existiert bereits – wird NICHT überschrieben."
+else
+  echo "  Datenbank anlegen (falls noch nicht geschehen): CloudPanel → Databases → Add Database"
+  echo "  oder: clpctl db:add --domainName=<domain> --databaseName=startup_sim --databaseUserName=startup_sim --databaseUserPassword='<passwort>'"
+  ask DB_HOST "MySQL-Host" "127.0.0.1"
+  ask DB_PORT "MySQL-Port" "3306"
+  ask DB_NAME "Datenbankname" "startup_sim"
+  ask DB_USER "Datenbankbenutzer" "startup_sim"
+  ask DB_PASSWORD "Datenbankpasswort" "" secret
+  [[ -n "$DB_PASSWORD" ]] || fail "Ein Datenbankpasswort ist erforderlich."
+  ask PUBLIC_URL "Öffentliche Adresse des Spiels (z. B. https://spiel.example.de)" ""
+  ENC_PW=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_PASSWORD")
+  ENC_USER=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_USER")
+  JWT_SECRET=$(openssl rand -hex 48)
+  umask 077
+  cat > "$ENV_FILE" <<EOF
+# Erzeugt von install.sh am $(date -Iseconds)
+NODE_ENV=production
+HOST=127.0.0.1
+PORT=${APP_PORT}
+DATABASE_URL="mysql://${ENC_USER}:${ENC_PW}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
+DATABASE_CONNECTION_LIMIT=10
+JWT_ACCESS_SECRET="${JWT_SECRET}"
+CORS_ORIGINS="${PUBLIC_URL}"
+SERVE_FRONTEND_DIR=../frontend/dist
+TRUST_PROXY=1
+CLOCK_MAX_CATCHUP_DAYS=30
+LOG_LEVEL=info
+EOF
+  umask 022
+  chown "$APP_USER:$APP_USER" "$ENV_FILE"
+  chmod 600 "$ENV_FILE"
+  ok "backend/.env geschrieben (Rechte 600)"
+fi
+
+# ---------- 8. Datenbankverbindung ----------------------------------------------
+step "8/13 Backend bauen und Datenbankverbindung prüfen"
+as_app npm run build:backend
+cd "$APP_DIR/backend"
+as_app npm run db:check || fail "Keine Verbindung zur Datenbank. Zugangsdaten in backend/.env prüfen."
+
+# ---------- 9. Migrationen --------------------------------------------------------
+step "9/13 Datenbankmigrationen ausführen"
+as_app npx prisma migrate deploy
+as_app npm run db:seed:prod
+ok "Schema aktuell, Stammdaten geladen"
+
+# ---------- 10./11. Frontend & Backend bauen --------------------------------------
+step "10/13 Frontend bauen"
+cd "$APP_DIR"
+as_app npm run build:frontend
+ok "frontend/dist erstellt"
+step "11/13 Backend-Build prüfen"
+[[ -f "$APP_DIR/backend/dist/src/server.js" ]] || fail "Backend-Build fehlt."
+ok "backend/dist bereit"
+
+# ---------- 12. Dienst starten ------------------------------------------------------
+step "12/13 Anwendung als systemd-Dienst starten"
+UNIT="/etc/systemd/system/${SERVICE_NAME}.service"
+write_unit() {
+  cat > "$UNIT" <<EOF
+[Unit]
+Description=STARTUP SIMULATOR Spielserver
+After=network-online.target mysql.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=${APP_USER}
+Group=${APP_USER}
+WorkingDirectory=${APP_DIR}/backend
+Environment=NODE_ENV=production
+ExecStart=$(command -v node) dist/src/server.js
+Restart=always
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
+NoNewPrivileges=true
+ProtectSystem=full
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+if [[ -f "$UNIT" ]]; then
+  if confirm "$UNIT existiert bereits. Überschreiben?" n; then write_unit; ok "Unit aktualisiert"; else warn "Bestehende Unit bleibt unverändert"; fi
+else
+  write_unit; ok "Unit angelegt: $UNIT"
+fi
+systemctl daemon-reload
+systemctl enable --now "$SERVICE_NAME"
+ok "Dienst gestartet"
+
+# ---------- 13. Healthcheck --------------------------------------------------------
+step "13/13 Healthcheck"
+for _ in $(seq 1 30); do
+  if curl -fsS "http://127.0.0.1:${APP_PORT}/api/health" >/tmp/startup-sim-health.json 2>/dev/null; then
+    ok "Server antwortet: $(cat /tmp/startup-sim-health.json)"
+    rm -f /tmp/startup-sim-health.json
+    HEALTH_OK=1; break
+  fi
+  sleep 2
+done
+if [[ "${HEALTH_OK:-0}" != "1" ]]; then
+  journalctl -u "$SERVICE_NAME" -n 40 --no-pager || true
+  fail "Healthcheck fehlgeschlagen. Logs siehe oben (journalctl -u $SERVICE_NAME)."
+fi
+
+# ---------- Abschluss ------------------------------------------------------------------
+echo
+if confirm "Jetzt ein Administratorkonto anlegen?" y; then
+  ask ADMIN_EMAIL "Admin-E-Mail" ""
+  ask ADMIN_NAME "Admin-Benutzername" "admin"
+  cd "$APP_DIR/backend" && as_app npm run admin:create -- "$ADMIN_EMAIL" "$ADMIN_NAME"
+fi
+
+cat <<EOF
+
+${C_BOLD}${C_GREEN}Installation abgeschlossen.${C_RESET}
+
+${C_BOLD}Nächster Schritt – Webserver (Nginx) anbinden:${C_RESET}
+EOF
+if [[ "$CLOUDPANEL" == "1" ]]; then
+cat <<EOF
+  CloudPanel → Sites → Add Site → "Create a Node.js Site"
+    Domain:   <deine Domain>
+    Node.js:  ${REQUIRED_NODE_MAJOR}     App Port: ${APP_PORT}
+  Danach im Vhost-Editor sicherstellen, dass WebSockets weitergeleitet werden
+  (proxy_http_version 1.1; Upgrade/Connection-Header) – siehe docs/INSTALLATION.md.
+  SSL: CloudPanel → Site → SSL/TLS → Let's Encrypt.
+  Hinweis: Den Node-Prozess startet systemd – in CloudPanel KEIN zweites "npm start" einrichten.
+EOF
+else
+cat <<EOF
+  Beispielkonfiguration: docs/nginx/startup-simulator.conf
+EOF
+fi
+cat <<EOF
+
+  Dienst:     systemctl status ${SERVICE_NAME}
+  Logs:       journalctl -u ${SERVICE_NAME} -f
+  Update:     sudo bash ${APP_DIR}/scripts/update.sh
+EOF

@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+    tags-ignore: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests, Typprüfung & Build (Linux)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: startup_sim_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -proot"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      DATABASE_URL: mysql://root:root@127.0.0.1:3306/startup_sim_test
+      JWT_ACCESS_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Typprüfung (shared, backend, frontend, desktop)
+        run: npm run typecheck
+      - name: Migrationen gegen frische MySQL-8.4-Datenbank testen
+        working-directory: backend
+        run: |
+          npx prisma migrate deploy
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code \
+            && echo "Schema und Migrationen sind konsistent"
+      - name: Seed
+        run: npm run db:seed
+      - name: Tests
+        run: npm test
+      - name: Produktions-Build (Backend + Web-Frontend)
+        run: npm run build
+      - name: Shellcheck (Installationsskripte)
+        run: shellcheck -S warning scripts/install.sh scripts/update.sh
+
+  windows:
+    name: Windows-Build (EXE)
+    runs-on: windows-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Standard-Server in den Client eintragen (optional)
+        if: ${{ vars.DEFAULT_SERVER_URL != '' }}
+        shell: bash
+        run: echo "{\"serverUrl\":\"${{ vars.DEFAULT_SERVER_URL }}\"}" > desktop/config/default-server.json
+      - name: Windows-Setup und portable EXE bauen
+        run: npm run build:windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: startup-simulator-windows-${{ github.sha }}
+          path: |
+            release/STARTUP-SIMULATOR-Setup.exe
+            release/STARTUP-SIMULATOR-Portable.exe
+          if-no-files-found: error
+          retention-days: 14
