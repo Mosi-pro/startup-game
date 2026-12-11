@@ -1,19 +1,16 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { PROTOCOL_VERSION, type HealthResponse } from '@startup-sim/shared';
 import { desktop, type ConnectionTestResult } from '../platform';
 import { setBaseUrl } from '../api/client';
 
 type ConnState =
   | { phase: 'checking' }
-  | { phase: 'setup'; reason?: string } // Desktop: noch kein Server gewählt oder nicht erreichbar
-  | { phase: 'error'; message: string }
+  | { phase: 'offline'; message: string; serverUrl: string; versionMismatch: boolean }
   | { phase: 'ready'; serverUrl: string; health: HealthResponse };
 
 interface ConnectionCtx {
   state: ConnState;
   retry: () => void;
-  chooseServer: () => void;
-  connectTo: (url: string) => Promise<ConnectionTestResult>;
 }
 
 const Ctx = createContext<ConnectionCtx | null>(null);
@@ -23,61 +20,51 @@ async function testWeb(): Promise<ConnectionTestResult> {
   try {
     const res = await fetch('/api/health', { cache: 'no-store' });
     const health = (await res.json()) as HealthResponse;
-    return { ok: res.ok, health, latencyMs: Math.round(performance.now() - t0), error: res.ok ? undefined : 'Datenbank des Servers nicht erreichbar.' };
+    return { ok: res.ok, health, latencyMs: Math.round(performance.now() - t0), error: res.ok ? undefined : 'Die Datenbank des Spielservers antwortet nicht.' };
   } catch {
-    return { ok: false, error: 'Server nicht erreichbar.' };
+    return { ok: false, error: 'Der Spielserver ist nicht erreichbar.' };
   }
 }
 
-function protocolError(h?: HealthResponse) {
-  if (h && h.protocolVersion !== PROTOCOL_VERSION) {
-    return `Version passt nicht: Server v${h.version} (Protokoll ${h.protocolVersion}), Client Protokoll ${PROTOCOL_VERSION}. Bitte Client aktualisieren.`;
-  }
-  return null;
-}
-
+/**
+ * Verbindung zum Spielserver. Web: gleicher Ursprung. Desktop: fest eingebaute
+ * Serveradresse – Spieler müssen nichts konfigurieren. Ist der Server nicht
+ * erreichbar, wird automatisch alle 15 Sekunden erneut versucht.
+ */
 export function ConnectionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ConnState>({ phase: 'checking' });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const check = useCallback(async () => {
-    setState({ phase: 'checking' });
-    if (desktop) {
-      const url = await desktop.getServerUrl();
-      if (!url) return setState({ phase: 'setup' });
-      const r = await desktop.testConnection(url);
-      const pErr = protocolError(r.health);
-      if (!r.ok || !r.health || pErr) return setState({ phase: 'setup', reason: pErr ?? r.error ?? 'Server nicht erreichbar.' });
-      setBaseUrl(url);
-      return setState({ phase: 'ready', serverUrl: url, health: r.health });
+    if (timer.current) clearTimeout(timer.current);
+    setState((s) => (s.phase === 'offline' ? s : { phase: 'checking' }));
+    const serverUrl = desktop ? await desktop.getServerUrl() : window.location.origin;
+    const r = desktop ? await desktop.testConnection() : await testWeb();
+    const mismatch = !!r.health && r.health.protocolVersion !== PROTOCOL_VERSION;
+    if (!r.ok || !r.health || mismatch) {
+      setState({
+        phase: 'offline',
+        serverUrl,
+        versionMismatch: mismatch,
+        message: mismatch
+          ? `Deine Version ist nicht mehr aktuell (Server: v${r.health!.version}). Bitte lade die neue Version herunter.`
+          : (r.error ?? 'Der Spielserver ist nicht erreichbar.'),
+      });
+      if (!mismatch) timer.current = setTimeout(() => void check(), 15_000);
+      return;
     }
-    const r = await testWeb();
-    const pErr = protocolError(r.health);
-    if (!r.ok || !r.health || pErr) return setState({ phase: 'error', message: pErr ?? r.error ?? 'Server nicht erreichbar.' });
-    setBaseUrl('');
-    setState({ phase: 'ready', serverUrl: window.location.origin, health: r.health });
+    setBaseUrl(desktop ? serverUrl : '');
+    setState({ phase: 'ready', serverUrl, health: r.health });
   }, []);
 
   useEffect(() => {
     void check();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, [check]);
 
-  const connectTo = useCallback(async (url: string) => {
-    if (!desktop) return { ok: false, error: 'Nur im Desktop-Client verfügbar.' };
-    const r = await desktop.testConnection(url);
-    const pErr = protocolError(r.health);
-    if (r.ok && r.health && !pErr) {
-      await desktop.setServerUrl(url);
-      setBaseUrl(url);
-      setState({ phase: 'ready', serverUrl: url, health: r.health });
-    }
-    return pErr ? { ...r, ok: false, error: pErr } : r;
-  }, []);
-
-  return (
-    <Ctx.Provider value={{ state, retry: () => void check(), chooseServer: () => setState({ phase: 'setup' }), connectTo }}>
-      {children}
-    </Ctx.Provider>
-  );
+  return <Ctx.Provider value={{ state, retry: () => void check() }}>{children}</Ctx.Provider>;
 }
 
 export function useConnection() {

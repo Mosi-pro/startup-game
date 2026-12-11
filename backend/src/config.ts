@@ -26,6 +26,8 @@ const envSchema = z.object({
     .transform((v) => v !== 'false'),
   /** Optional: Frontend-Build direkt vom Backend ausliefern (sonst Nginx). */
   SERVE_FRONTEND_DIR: z.string().optional(),
+  /** Ordner mit den bereitgestellten Windows-Clients (Setup/Portable). */
+  DOWNLOADS_DIR: z.string().default('../downloads'),
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
   MAX_OWNED_WORLDS_PER_USER: z.coerce.number().int().min(1).default(5),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),

@@ -1,7 +1,8 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell, screen } from 'electron';
-import { loadConfig, saveConfig, secureGet, secureSet, setServerUrl } from './store';
+import { loadConfig, saveConfig, secureGet, secureSet } from './store';
+import { serverUrl } from './serverConfig';
 
 const APP_SCHEME = 'app';
 const APP_HOST = 'startup-simulator';
@@ -11,9 +12,10 @@ const ALLOWED_SECURE_KEYS = new Set(['refreshToken']);
 
 app.setAppUserModelId('de.startupsimulator.desktop');
 
-// Eigenes, sicheres Protokoll für die Oberfläche (statt file://), damit Origin und CSP sauber sind.
+// Eigenes Protokoll für die Oberfläche (statt file://), damit Origin und CSP sauber sind.
+// Bewusst nicht "secure": der Spielserver wird per HTTP (IP-Adresse) angesprochen, sonst greift die Mixed-Content-Sperre.
 protocol.registerSchemesAsPrivileged([
-  { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } },
+  { scheme: APP_SCHEME, privileges: { standard: true, supportFetchAPI: true, corsEnabled: true } },
 ]);
 
 if (!app.requestSingleInstanceLock()) {
@@ -54,10 +56,9 @@ function registerAppProtocol() {
 
 function createSplash() {
   splash = new BrowserWindow({
-    width: 520,
-    height: 320,
+    width: 460,
+    height: 260,
     frame: false,
-    transparent: true,
     resizable: false,
     alwaysOnTop: true,
     show: true,
@@ -78,7 +79,7 @@ function createMainWindow() {
     minHeight: 680,
     show: false,
     title: 'STARTUP SIMULATOR',
-    backgroundColor: '#070c17',
+    backgroundColor: '#f6f7f9',
     autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'build-resources', 'icon.png'),
     webPreferences: {
@@ -127,40 +128,26 @@ function createMainWindow() {
   else void mainWindow.loadURL(`${APP_SCHEME}://${APP_HOST}/index.html`);
 }
 
-function validateServerUrl(raw: unknown): string {
-  if (typeof raw !== 'string') throw new Error('Ungültige Serveradresse');
-  const u = new URL(raw.trim());
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Nur http(s)-Adressen sind erlaubt');
-  return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
-}
-
 /** Verbindungstest aus dem Hauptprozess (kein CORS, mit Zeitlimit). */
-async function testConnection(raw: unknown) {
-  let url: string;
-  try {
-    url = validateServerUrl(raw);
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
-  }
+async function testConnection() {
+  const url = serverUrl();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   const t0 = Date.now();
   try {
     const res = await net.fetch(`${url}/api/health`, { signal: ctrl.signal, cache: 'no-store' } as RequestInit);
     const latencyMs = Date.now() - t0;
-    const text = await res.text();
-    let health: unknown;
+    let health: { name?: string; database?: string } | undefined;
     try {
-      health = JSON.parse(text);
+      health = JSON.parse(await res.text());
     } catch {
-      return { ok: false, error: 'Unter dieser Adresse läuft kein STARTUP-SIMULATOR-Server.' };
+      health = undefined;
     }
-    const h = health as { name?: string; database?: string };
-    if (h.name !== 'STARTUP SIMULATOR') return { ok: false, error: 'Unter dieser Adresse läuft kein STARTUP-SIMULATOR-Server.' };
-    if (!res.ok) return { ok: false, health, latencyMs, error: h.database === 'error' ? 'Server erreichbar, aber die Datenbank antwortet nicht.' : `Serverfehler (${res.status})` };
+    if (!health || health.name !== 'STARTUP SIMULATOR') return { ok: false, error: 'Der Spielserver antwortet nicht korrekt. Bitte später erneut versuchen.' };
+    if (!res.ok) return { ok: false, health, latencyMs, error: health.database === 'error' ? 'Der Spielserver ist erreichbar, aber seine Datenbank antwortet nicht.' : `Serverfehler (${res.status}).` };
     return { ok: true, health, latencyMs };
   } catch (e) {
-    const msg = (e as Error).name === 'AbortError' ? 'Zeitüberschreitung – der Server antwortet nicht.' : `Server nicht erreichbar (${(e as Error).message}).`;
+    const msg = (e as Error).name === 'AbortError' ? 'Zeitüberschreitung – der Spielserver antwortet nicht.' : 'Der Spielserver ist nicht erreichbar. Bitte Internetverbindung prüfen.';
     return { ok: false, error: msg };
   } finally {
     clearTimeout(timer);
@@ -174,10 +161,8 @@ function registerIpc() {
     electron: process.versions.electron,
     chrome: process.versions.chrome,
   }));
-  ipcMain.handle('server:get', () => loadConfig().serverUrl);
-  ipcMain.handle('server:set', (_e, url: unknown) => setServerUrl(validateServerUrl(url)));
-  ipcMain.handle('server:recent', () => loadConfig().recentServers);
-  ipcMain.handle('server:test', (_e, url: unknown) => testConnection(url));
+  ipcMain.handle('server:get', () => serverUrl());
+  ipcMain.handle('server:test', () => testConnection());
   ipcMain.handle('secure:get', (_e, key: unknown) => (typeof key === 'string' && ALLOWED_SECURE_KEYS.has(key) ? secureGet(key) : null));
   ipcMain.handle('secure:set', (_e, key: unknown, value: unknown) => {
     if (typeof key !== 'string' || !ALLOWED_SECURE_KEYS.has(key)) return;

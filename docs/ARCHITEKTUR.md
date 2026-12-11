@@ -41,7 +41,7 @@ Stand: Phase 1 (v0.1.0)
 
 ### Grundsätze
 
-1. **Ein Spiel, zwei Hüllen.** Web und Desktop verwenden exakt denselben React-Code (`frontend/`) und dieselbe API. Electron lädt den Frontend-Build über ein eigenes Protokoll (`app://startup-simulator`). Im Desktop-Client gibt es keine Spiellogik.
+1. **Ein Spiel, zwei Hüllen.** Web und Desktop verwenden exakt denselben React-Code (`frontend/`) und dieselbe API. Electron lädt den Frontend-Build über ein eigenes Protokoll (`app://startup-simulator`). Im Desktop-Client gibt es keine Spiellogik. Die Serveradresse `http://62.83.118.174` ist fest eingebaut (`desktop/src/serverConfig.ts`); der Betreiber stellt die EXE auf dem Server zum Download bereit (`/downloads`, `scripts/fetch-client.sh`).
 2. **Server ist die einzige Wahrheit.** Geld, Spielzeit, Anteile und Entscheidungen werden ausschließlich serverseitig berechnet und in MySQL gespeichert. Clients zeigen nur an (die Uhr wird für die Anzeige interpoliert).
 3. **Modularer Monolith.** Ein Node-Prozess mit klar getrennten Modulen. Keine Microservices. Neue Phasen kommen als weitere Module unter `backend/src/modules/` hinzu.
 4. **Gemeinsamer Vertrag.** `shared/` enthält Typen, Zod-Validierungsschemas, Konstanten (30 Branchen, Rechtsformen, Spielgeschwindigkeiten) und die reinen Funktionen der Spielzeit. Frontend und Backend validieren mit denselben Schemas.
@@ -64,6 +64,8 @@ Stand: Phase 1 (v0.1.0)
 * Admin-Endpunkte: serverseitig `requireRole('MODERATOR')` (lesen) bzw. `ADMIN` (schreiben). Admins können sich nicht selbst sperren/herabstufen.
 * Rate-Limiting auf Auth-Endpunkten, Helmet-Header, CORS-Whitelist (+ Desktop-Origin), JSON-Limit 1 MB.
 * Private Welten sind für Nicht-Mitglieder unsichtbar (404). Einladungscodes werden atomar per SQL-Bedingung eingelöst (`uses < maxUses`).
+* Transport: Der Server läuft vorerst über HTTP an einer IP-Adresse – ohne TLS. Für den öffentlichen Betrieb wird eine Domain mit Let's-Encrypt-Zertifikat empfohlen (Umstellung = eine Zeile in `serverConfig.ts`). Das `app://`-Protokoll ist deshalb bewusst nicht als „secure“ registriert, damit HTTP-Anfragen nicht als Mixed Content blockiert werden.
+* Downloads: nur die beiden freigegebenen EXE-Dateien werden ausgeliefert, kein Verzeichnislisting; Prüfsummen aus dem Release werden beim Bereitstellen kontrolliert.
 * Desktop: `contextIsolation`, `sandbox`, kein Node im Renderer, minimale Preload-Brücke, Navigation gesperrt, Refresh-Token über `safeStorage` (Windows DPAPI) verschlüsselt.
 * Geld später ausschließlich als `BIGINT`-Cent-Beträge; Buchungen mit `idempotencyKey` (eindeutig) gegen doppelte Transaktionen.
 * Audit-Log für sicherheitsrelevante Aktionen.

@@ -27,7 +27,7 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] Serverseitige Spielzeit mit Neustart-Nachholung, Pause/Fortsetzen/Archivieren, Ereignisprotokoll
 - [x] Echtzeit über Socket.IO: Spielzeit, Ereignisse, Online-Status
 - [x] Admin-Panel: Serverübersicht, Benutzerverwaltung, Weltenverwaltung, Audit-Log
-- [x] Web-Client und Electron-Desktop-Client mit Serverauswahl, Verbindungstest, Versionsprüfung, Fehleranzeige, automatischer Anmeldung
+- [x] Web-Client und Electron-Desktop-Client mit fester Serveradresse, Verbindungstest, Versionsprüfung, Fehleranzeige, automatischer Anmeldung
 - [x] Windows-Installer (`STARTUP-SIMULATOR-Setup.exe`) und portable Version über electron-builder
 - [x] GitHub Actions: CI (MySQL 8.4, Tests, Typprüfung, Build, Windows-EXE) und Release-Pipeline
 - [x] `scripts/install.sh` und `scripts/update.sh` für Debian 13 / CloudPanel

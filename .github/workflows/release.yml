@@ -103,10 +103,6 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
-      - name: Standard-Server in den Client eintragen (optional)
-        if: ${{ vars.DEFAULT_SERVER_URL != '' }}
-        shell: bash
-        run: echo "{\"serverUrl\":\"${{ vars.DEFAULT_SERVER_URL }}\"}" > desktop/config/default-server.json
       - name: Code-Signing aktivieren (nur wenn Zertifikat hinterlegt)
         shell: bash
         env:

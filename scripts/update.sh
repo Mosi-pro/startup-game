@@ -186,6 +186,12 @@ git_app log --oneline "$CURRENT..$NEW" | head -20 | sed 's/^/    /'
 # ---------- 4.–9. Installation, Migration, Build, Neustart, Healthcheck -----------------------
 rebuild_and_restart
 
+# ---------- Windows-Client aktualisieren (nicht kritisch) ---------------------------------
+step "Windows-Client auf dem Server aktualisieren"
+FETCH_ARGS=(--dir "$APP_DIR")
+if git_app describe --tags --exact-match >/dev/null 2>&1; then FETCH_ARGS+=(--tag "$(git_app describe --tags --exact-match)"); fi
+bash "$APP_DIR/scripts/fetch-client.sh" "${FETCH_ARGS[@]}" || warn "Client-Downloads nicht aktualisiert (der Spielserver läuft trotzdem)."
+
 echo
 echo "${C_BOLD}${C_GREEN}Update erfolgreich: $(git_app describe --tags --always)${C_RESET}"
 [[ -n "${BACKUP_FILE:-}" ]] && echo "Backup der vorherigen Datenbank: $BACKUP_FILE"

@@ -1,14 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, safeStorage } from 'electron';
+import { serverUrl } from './serverConfig';
 
 /**
  * Lokale Client-Einstellungen. Es werden KEINE Spielstände lokal gespeichert –
- * nur Serveradresse, Fensterposition und (verschlüsselt) das Sitzungs-Token.
+ * nur die Fensterposition und (verschlüsselt) das Sitzungs-Token.
  */
 interface LocalConfig {
-  serverUrl: string | null;
-  recentServers: string[];
   bounds?: { width: number; height: number; x?: number; y?: number; maximized?: boolean };
 }
 
@@ -30,35 +29,12 @@ function writeJson(file: string, data: unknown) {
   fs.renameSync(tmp, file); // atomar ersetzen
 }
 
-function defaultServerUrl(): string | null {
-  if (process.env.STARTUP_SIM_SERVER) return process.env.STARTUP_SIM_SERVER;
-  try {
-    const f = path.join(__dirname, '..', 'config', 'default-server.json');
-    const v = JSON.parse(fs.readFileSync(f, 'utf8')).serverUrl;
-    return typeof v === 'string' && v ? v : null;
-  } catch {
-    return null;
-  }
-}
-
 export function loadConfig(): LocalConfig {
-  const cfg = readJson<LocalConfig>(configFile(), { serverUrl: null, recentServers: [] });
-  if (!cfg.serverUrl) {
-    const def = defaultServerUrl();
-    if (def) cfg.serverUrl = def;
-  }
-  return cfg;
+  return readJson<LocalConfig>(configFile(), {});
 }
 
 export function saveConfig(patch: Partial<LocalConfig>) {
-  const cfg = { ...readJson<LocalConfig>(configFile(), { serverUrl: null, recentServers: [] }), ...patch };
-  writeJson(configFile(), cfg);
-}
-
-export function setServerUrl(url: string) {
-  const cfg = loadConfig();
-  const recent = [url, ...cfg.recentServers.filter((r) => r !== url)].slice(0, 5);
-  saveConfig({ serverUrl: url, recentServers: recent });
+  writeJson(configFile(), { ...loadConfig(), ...patch });
 }
 
 // --- Verschlüsselte Ablage (Windows: DPAPI über safeStorage) ---
@@ -92,5 +68,5 @@ export function secureSet(key: string, value: string | null) {
 
 /** Sitzungen sind pro Server getrennt gespeichert. */
 function serverScope() {
-  return loadConfig().serverUrl ?? 'none';
+  return serverUrl();
 }

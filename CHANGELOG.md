@@ -1,5 +1,16 @@
 # Changelog
 
+## [Unreleased]
+
+### Geändert
+- Neues, sachliches Produktdesign (hell, Inter-Schrift, eine Markenfarbe, keine Verläufe); neue Bildmarke, neues Programmsymbol und Startfenster
+- Anmeldeseite im zweispaltigen Produkt-Layout
+- Desktop-Client verbindet sich fest mit dem offiziellen Spielserver `http://62.83.118.174` – keine Serverauswahl mehr; automatischer Neuversuch bei Ausfall, Hinweis bei veralteter Version
+
+### Neu
+- Windows-Client wird auf dem Spielserver bereitgestellt (`/downloads`, `/api/downloads`, `scripts/fetch-client.sh`) und auf der Startseite angeboten
+- `install.sh`: Nginx-Serverblock für die IP (mit Rückfrage und `nginx -t`), Bereitstellung der EXE; `update.sh` aktualisiert die Downloads
+
 ## [0.1.0] – Phase 1
 
 ### Neu

@@ -64,10 +64,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --no-audit --no-fund
-      - name: Standard-Server in den Client eintragen (optional)
-        if: ${{ vars.DEFAULT_SERVER_URL != '' }}
-        shell: bash
-        run: echo "{\"serverUrl\":\"${{ vars.DEFAULT_SERVER_URL }}\"}" > desktop/config/default-server.json
       - name: Windows-Setup und portable EXE bauen
         run: npm run build:windows
       - uses: actions/upload-artifact@v4

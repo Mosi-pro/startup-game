@@ -1,7 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ConnectionProvider, useConnection } from './state/connection';
 import { AuthProvider, useAuth } from './state/auth';
-import { ServerErrorPage, ServerSetupPage } from './pages/ServerSetupPage';
+import { OfflinePage } from './pages/OfflinePage';
 import { AuthPage } from './pages/AuthPage';
 import { Layout } from './components/Layout';
 import { LobbyPage } from './pages/LobbyPage';
@@ -13,7 +13,7 @@ import { Spinner } from './components/ui';
 
 function Authed() {
   const { user, initializing } = useAuth();
-  if (initializing) return <div className="center-screen"><Spinner label="Sitzung wird wiederhergestellt …" /></div>;
+  if (initializing) return <div className="status-screen"><Spinner label="Anmeldung wird wiederhergestellt …" /></div>;
   if (!user) return <AuthPage />;
   const staff = user.role === 'ADMIN' || user.role === 'MODERATOR';
   return (
@@ -34,9 +34,8 @@ function Authed() {
 
 function Gate() {
   const { state } = useConnection();
-  if (state.phase === 'checking') return <div className="center-screen"><Spinner label="Verbinde mit Server …" /></div>;
-  if (state.phase === 'setup') return <ServerSetupPage reason={state.reason} />;
-  if (state.phase === 'error') return <ServerErrorPage message={state.message} />;
+  if (state.phase === 'checking') return <div className="status-screen"><Spinner label="Verbinde mit dem Spielserver …" /></div>;
+  if (state.phase === 'offline') return <OfflinePage message={state.message} serverUrl={state.serverUrl} versionMismatch={state.versionMismatch} />;
   return (
     <AuthProvider>
       <Authed />

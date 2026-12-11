@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GAME_SPEEDS, type WorldDetailDto, type WorldInviteDto } from '@startup-sim/shared';
 import { api } from '../api/client';
 import { useAsync } from '../state/useAsync';
@@ -61,7 +61,7 @@ function InvitesPanel({ worldId }: { worldId: string }) {
                   <td>{fmtDateTime(i.expiresAt)}</td>
                   <td className="right nowrap">
                     <button className="btn btn--ghost btn--sm" onClick={() => void copy(i.code)}>
-                      {copied === i.code ? 'Kopiert ✓' : 'Kopieren'}
+                      {copied === i.code ? 'Kopiert' : 'Kopieren'}
                     </button>{' '}
                     <button className="btn btn--danger btn--sm" onClick={() => void revoke(i.id)}>
                       Widerrufen
@@ -147,7 +147,9 @@ export function WorldPage() {
     <div className="page">
       <header className="page__head world-head">
         <div>
-          <div className="eyebrow">Spielwelt</div>
+          <div className="crumbs">
+            <Link to="/">Spielwelten</Link> / <span>{w.name}</span>
+          </div>
           <h1>{w.name}</h1>
           <WorldBadges visibility={w.visibility} mode={w.mode} difficulty={w.difficulty} status={w.status} />
           {w.description && <p className="muted">{w.description}</p>}
@@ -172,7 +174,7 @@ export function WorldPage() {
             <ul className="timeline">
               {events.map((e) => (
                 <li key={e.id}>
-                  <span className="timeline__day mono">Tag {e.gameDay + 1}</span>
+                  <span className="timeline__day">Tag {e.gameDay + 1}</span>
                   <span>{e.message}</span>
                 </li>
               ))}

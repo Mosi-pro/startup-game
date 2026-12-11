@@ -57,12 +57,14 @@ export function Field({ label, hint, children }: { label: string; hint?: ReactNo
   );
 }
 
-const statusTone: Record<WorldStatus, string> = { ACTIVE: 'ok', PAUSED: 'warn', ARCHIVED: 'muted' };
+const statusTone: Record<WorldStatus, string> = { ACTIVE: 'ok', PAUSED: 'warn', ARCHIVED: 'off' };
 
 export function WorldBadges({ visibility, mode, difficulty, status }: { visibility: WorldVisibility; mode: WorldMode; difficulty: Difficulty; status: WorldStatus }) {
   return (
     <div className="badges">
-      <span className={`badge badge--${statusTone[status]}`}>{WORLD_STATUS_LABELS[status]}</span>
+      <span className="badge">
+        <span className={`dot dot--${statusTone[status]}`} /> {WORLD_STATUS_LABELS[status]}
+      </span>
       <span className="badge">{VISIBILITY_LABELS[visibility]}</span>
       <span className="badge">{WORLD_MODE_LABELS[mode]}</span>
       <span className="badge">{DIFFICULTY_LABELS[difficulty]}</span>
@@ -70,19 +72,26 @@ export function WorldBadges({ visibility, mode, difficulty, status }: { visibili
   );
 }
 
+/** Bildmarke: drei aufsteigende Balken – schlicht, ohne Effekte. */
 export function Logo({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden>
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#2dd4bf" />
-          <stop offset="1" stopColor="#3b82f6" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="14" fill="#0b1220" />
-      <path d="M14 46 L26 32 L34 38 L50 18" fill="none" stroke="url(#lg)" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx="50" cy="18" r="5" fill="#2dd4bf" />
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden className="logo">
+      <rect width="32" height="32" rx="7" fill="var(--brand)" />
+      <rect x="8" y="17" width="4" height="7" rx="1" fill="#fff" />
+      <rect x="14" y="12" width="4" height="12" rx="1" fill="#fff" />
+      <rect x="20" y="7" width="4" height="17" rx="1" fill="#fff" />
     </svg>
+  );
+}
+
+export function Wordmark({ size = 28 }: { size?: number }) {
+  return (
+    <div className="wordmark">
+      <Logo size={size} />
+      <span className="wordmark__text">
+        Startup<strong>Simulator</strong>
+      </span>
+    </div>
   );
 }
 

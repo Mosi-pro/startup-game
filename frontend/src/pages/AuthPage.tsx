@@ -1,13 +1,20 @@
 import { useState, type FormEvent } from 'react';
-import { GAME_NAME, GAME_SLOGAN, GAME_VERSION } from '@startup-sim/shared';
+import { GAME_VERSION } from '@startup-sim/shared';
 import { useAuth } from '../state/auth';
 import { useConnection } from '../state/connection';
-import { Alert, Field, Logo } from '../components/ui';
-import { isDesktop } from '../platform';
+import { useDownloads, fmtSize } from '../state/useDownloads';
+import { Alert, Field, Wordmark } from '../components/ui';
+
+const FACTS = [
+  ['30 Branchen', 'Von SaaS über Maschinenbau bis Gastronomie – mit eigenen Marktbedingungen.'],
+  ['Drei Wege zum Startkapital', 'Familie, eigenes Geld oder ein Pitch vor der Investorenjury.'],
+  ['Eine gemeinsame Wirtschaft', 'Alle Spieler einer Welt teilen Märkte, Kunden und Konkurrenz.'],
+] as const;
 
 export function AuthPage() {
   const { login, register } = useAuth();
-  const { state, chooseServer } = useConnection();
+  const { state } = useConnection();
+  const downloads = useDownloads();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [form, setForm] = useState({ login: '', email: '', username: '', password: '', password2: '', displayName: '' });
   const [error, setError] = useState<string | null>(null);
@@ -30,77 +37,94 @@ export function AuthPage() {
   };
 
   return (
-    <div className="center-screen auth-bg">
-      <div className="auth-card">
-        <div className="brand brand--big">
-          <Logo size={44} />
-          <div>
-            <div className="brand__name">{GAME_NAME}</div>
-            <div className="brand__sub">{GAME_SLOGAN}</div>
-          </div>
+    <div className="auth">
+      <aside className="auth__brand">
+        <Wordmark size={30} />
+        <div className="auth__pitch">
+          <h2>Aus einer Idee wird ein Unternehmen.</h2>
+          <p>Gründe, finanziere und führe dein Start-up in einer realistischen Wirtschaftssimulation – gemeinsam mit anderen Spielern.</p>
+          <ul className="facts">
+            {FACTS.map(([t, d]) => (
+              <li key={t}>
+                <strong>{t}</strong>
+                <span>{d}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="tabs">
-          <button className={`tab ${mode === 'login' ? 'tab--active' : ''}`} onClick={() => setMode('login')}>
-            Anmelden
-          </button>
-          <button className={`tab ${mode === 'register' ? 'tab--active' : ''}`} onClick={() => setMode('register')}>
-            Konto erstellen
-          </button>
+        <div className="auth__foot">
+          Version {GAME_VERSION}
+          {state.phase === 'ready' && <> · Server online</>}
         </div>
-        <form onSubmit={submit} className="form">
-          {mode === 'login' ? (
-            <>
-              <Field label="E-Mail oder Benutzername">
-                <input value={form.login} onChange={set('login')} autoComplete="username" required autoFocus />
-              </Field>
-              <Field label="Passwort">
-                <input type="password" value={form.password} onChange={set('password')} autoComplete="current-password" required />
-              </Field>
-            </>
-          ) : (
-            <>
-              <Field label="E-Mail">
-                <input type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
-              </Field>
-              <div className="grid2">
-                <Field label="Benutzername">
-                  <input value={form.username} onChange={set('username')} autoComplete="username" required minLength={3} maxLength={32} />
+      </aside>
+
+      <main className="auth__main">
+        <div className="auth__form">
+          <h1>{mode === 'login' ? 'Willkommen zurück' : 'Konto erstellen'}</h1>
+          <p className="text-2">
+            {mode === 'login' ? 'Melde dich an, um weiterzuspielen.' : 'Ein Konto gilt für den Browser und die Windows-App.'}
+          </p>
+          <form onSubmit={submit} className="form">
+            {mode === 'login' ? (
+              <>
+                <Field label="E-Mail oder Benutzername">
+                  <input value={form.login} onChange={set('login')} autoComplete="username" required autoFocus />
                 </Field>
-                <Field label="Anzeigename (optional)">
-                  <input value={form.displayName} onChange={set('displayName')} maxLength={60} />
+                <Field label="Passwort">
+                  <input type="password" value={form.password} onChange={set('password')} autoComplete="current-password" required />
                 </Field>
+              </>
+            ) : (
+              <>
+                <Field label="E-Mail">
+                  <input type="email" value={form.email} onChange={set('email')} autoComplete="email" required />
+                </Field>
+                <div className="grid2">
+                  <Field label="Benutzername">
+                    <input value={form.username} onChange={set('username')} autoComplete="username" required minLength={3} maxLength={32} />
+                  </Field>
+                  <Field label="Anzeigename (optional)">
+                    <input value={form.displayName} onChange={set('displayName')} maxLength={60} />
+                  </Field>
+                </div>
+                <Field label="Passwort" hint="Mindestens 10 Zeichen, mit Buchstaben und Ziffern.">
+                  <input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required minLength={10} />
+                </Field>
+                <Field label="Passwort wiederholen">
+                  <input type="password" value={form.password2} onChange={set('password2')} autoComplete="new-password" required />
+                </Field>
+              </>
+            )}
+            <Alert>{error}</Alert>
+            <button className="btn btn--primary btn--block" disabled={busy}>
+              {busy ? 'Bitte warten …' : mode === 'login' ? 'Anmelden' : 'Konto erstellen'}
+            </button>
+          </form>
+          <p className="switch">
+            {mode === 'login' ? 'Noch kein Konto?' : 'Bereits registriert?'}{' '}
+            <button className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null); }}>
+              {mode === 'login' ? 'Jetzt registrieren' : 'Zur Anmeldung'}
+            </button>
+          </p>
+
+          {downloads && downloads.files.length > 0 && (
+            <div className="download-box">
+              <div>
+                <strong>Windows-App</strong>
+                <span className="muted small"> {downloads.version ? `Version ${downloads.version}` : ''}</span>
+                <p className="muted small">Verbindet sich beim Start automatisch mit diesem Server.</p>
               </div>
-              <Field label="Passwort" hint="Mindestens 10 Zeichen, mit Buchstaben und Ziffern.">
-                <input type="password" value={form.password} onChange={set('password')} autoComplete="new-password" required minLength={10} />
-              </Field>
-              <Field label="Passwort wiederholen">
-                <input type="password" value={form.password2} onChange={set('password2')} autoComplete="new-password" required />
-              </Field>
-            </>
+              <div className="download-box__links">
+                {downloads.files.map((f) => (
+                  <a key={f.file} className={`btn ${f.file.includes('Setup') ? 'btn--secondary' : 'btn--ghost'} btn--sm`} href={f.url} title={f.description}>
+                    {f.label} · {fmtSize(f.sizeBytes)}
+                  </a>
+                ))}
+              </div>
+            </div>
           )}
-          <Alert>{error}</Alert>
-          <button className="btn btn--primary" disabled={busy}>
-            {busy ? 'Bitte warten …' : mode === 'login' ? 'Anmelden' : 'Konto erstellen'}
-          </button>
-        </form>
-        <div className="version-line">
-          {state.phase === 'ready' && (
-            <>
-              Server: {state.serverUrl} · v{state.health.version}
-              {isDesktop && (
-                <>
-                  {' · '}
-                  <button className="linklike" onClick={chooseServer}>
-                    Server wechseln
-                  </button>
-                </>
-              )}
-              <br />
-            </>
-          )}
-          Client v{GAME_VERSION}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

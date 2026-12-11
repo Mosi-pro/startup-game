@@ -73,8 +73,8 @@ export function LobbyPage() {
     <div className="page">
       <header className="page__head">
         <div>
-          <h1>Weltenübersicht</h1>
-          <p className="muted">Wähle eine Spielwelt, tritt einer öffentlichen Welt bei oder gründe deine eigene Wirtschaft.</p>
+          <h1>Spielwelten</h1>
+          <p className="muted">Jede Welt ist eine eigene Wirtschaft mit eigener Spielzeit. Tritt einer bestehenden Welt bei oder eröffne eine neue.</p>
         </div>
         <Link to="/welten/neu" className="btn btn--primary">
           Neue Welt erstellen

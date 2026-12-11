@@ -5,21 +5,27 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:;" />
 <title>STARTUP SIMULATOR</title>
 <style>
-  html,body{margin:0;height:100%;background:transparent;font-family:'Segoe UI',system-ui,sans-serif;color:#e6ecf7;-webkit-user-select:none;user-select:none}
-  .box{height:100%;box-sizing:border-box;border-radius:16px;border:1px solid #1e2c47;background:radial-gradient(500px 200px at 10% 0%,rgba(45,212,191,.18),transparent),radial-gradient(500px 200px at 100% 100%,rgba(59,130,246,.18),transparent),#0b1220;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-  h1{margin:0;font-size:26px;letter-spacing:.08em;font-weight:800}
-  p{margin:0;color:#74829c;font-size:12px}
-  .bar{width:220px;height:4px;border-radius:2px;background:#1e2c47;overflow:hidden}
-  .bar i{display:block;height:100%;width:40%;background:linear-gradient(90deg,#2dd4bf,#3b82f6);animation:m 1.2s ease-in-out infinite}
-  @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+  html,body{margin:0;height:100%;background:#fff;font-family:'Segoe UI',system-ui,sans-serif;color:#111827;-webkit-user-select:none;user-select:none}
+  .box{height:100%;box-sizing:border-box;border:1px solid #e5e7eb;display:flex;flex-direction:column;justify-content:space-between;padding:32px 36px}
+  .mark{display:flex;align-items:center;gap:12px;font-size:20px;letter-spacing:-.01em}
+  .mark b{font-weight:700}
+  .bottom{display:flex;flex-direction:column;gap:10px}
+  .bar{height:3px;background:#e5e7eb;overflow:hidden;border-radius:2px}
+  .bar i{display:block;height:100%;width:35%;background:#1a56db;animation:m 1.1s ease-in-out infinite}
+  @keyframes m{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+  small{color:#6b7280;font-size:12px}
 </style>
 </head>
 <body>
 <div class="box">
-  <svg width="64" height="64" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#3b82f6"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="#070c17"/><path d="M14 46 L26 32 L34 38 L50 18" fill="none" stroke="url(#g)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="50" cy="18" r="5" fill="#2dd4bf"/></svg>
-  <h1>STARTUP SIMULATOR</h1>
-  <div class="bar"><i></i></div>
-  <p>Your idea. Your company. Your economy. Your future.</p>
+  <div class="mark">
+    <svg width="34" height="34" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="#1a56db"/><rect x="8" y="17" width="4" height="7" rx="1" fill="#fff"/><rect x="14" y="12" width="4" height="12" rx="1" fill="#fff"/><rect x="20" y="7" width="4" height="17" rx="1" fill="#fff"/></svg>
+    <span>Startup<b>Simulator</b></span>
+  </div>
+  <div class="bottom">
+    <div class="bar"><i></i></div>
+    <small>Verbindung zum Spielserver wird aufgebaut …</small>
+  </div>
 </div>
 </body>
 </html>

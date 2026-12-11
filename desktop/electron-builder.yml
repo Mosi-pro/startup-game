@@ -12,7 +12,6 @@ files:
   - renderer/**/*
   - splash.html
   - build-resources/icon.png
-  - config/**/*
   - package.json
   - "!**/*.map"
 extraMetadata:

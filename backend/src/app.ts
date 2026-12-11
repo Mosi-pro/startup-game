@@ -10,6 +10,7 @@ import { authRouter } from './modules/auth/auth.routes.js';
 import { worldsRouter } from './modules/worlds/worlds.routes.js';
 import { adminRouter } from './modules/admin/admin.routes.js';
 import { metaRouter } from './modules/meta/meta.routes.js';
+import { downloadsRouter, downloadsStatic } from './modules/meta/downloads.routes.js';
 
 export function createApp() {
   const app = express();
@@ -28,6 +29,8 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
 
   app.use('/api', metaRouter);
+  app.use('/api/downloads', downloadsRouter);
+  app.use('/downloads', downloadsStatic());
   app.use('/api/auth', authRouter);
   app.use('/api/worlds', worldsRouter);
   app.use('/api/admin', adminRouter);

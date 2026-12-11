@@ -11,10 +11,9 @@ export interface ConnectionTestResult {
 export interface DesktopBridge {
   isDesktop: true;
   getAppInfo(): Promise<{ version: string; platform: string; electron: string; chrome: string }>;
-  getServerUrl(): Promise<string | null>;
-  setServerUrl(url: string): Promise<void>;
-  getRecentServers(): Promise<string[]>;
-  testConnection(url: string): Promise<ConnectionTestResult>;
+  /** Fest eingebaute Adresse des offiziellen Spielservers. */
+  getServerUrl(): Promise<string>;
+  testConnection(): Promise<ConnectionTestResult>;
   secureGet(key: string): Promise<string | null>;
   secureSet(key: string, value: string | null): Promise<void>;
   openExternal(url: string): Promise<void>;
@@ -49,9 +48,3 @@ export const tokenStore = {
     }
   },
 };
-
-export function normalizeServerUrl(input: string): string {
-  let url = input.trim();
-  if (!/^https?:\/\//i.test(url)) url = `https://${url}`;
-  return url.replace(/\/+$/, '');
-}

@@ -30,6 +30,8 @@ BRANCH="${BRANCH:-main}"
 APP_DIR="${APP_DIR:-/opt/startup-simulator}"
 APP_USER="${APP_USER:-startupsim}"
 APP_PORT="${APP_PORT:-3100}"
+# Öffentliche Adresse des offiziellen Spielservers (fest im Desktop-Client hinterlegt)
+SERVER_IP="${SERVER_IP:-62.83.118.174}"
 SERVICE_NAME="startup-simulator"
 REQUIRED_NODE_MAJOR=22
 ASSUME_YES="${ASSUME_YES:-0}"
@@ -84,7 +86,7 @@ echo "  Repository: $REPO_URL ($BRANCH)"
 echo "  Zielordner: $APP_DIR   Benutzer: $APP_USER   Port: $APP_PORT"
 
 # ---------- 1. Debian-Version -------------------------------------------------
-step "1/13 Betriebssystem prüfen"
+step "1/15 Betriebssystem prüfen"
 . /etc/os-release
 if [[ "${ID:-}" == "debian" && "${VERSION_ID:-}" == "13" ]]; then
   ok "Debian 13 (${VERSION_CODENAME:-trixie}) erkannt"
@@ -95,7 +97,7 @@ fi
 if [[ -d /home/clp || -x /usr/bin/clpctl ]]; then ok "CloudPanel erkannt"; CLOUDPANEL=1; else warn "CloudPanel nicht gefunden – Nginx-Konfiguration bitte manuell (siehe docs/INSTALLATION.md)"; CLOUDPANEL=0; fi
 
 # ---------- 2. Abhängigkeiten ---------------------------------------------------
-step "2/13 Abhängigkeiten prüfen"
+step "2/15 Abhängigkeiten prüfen"
 MISSING=()
 for bin in git curl openssl; do command -v "$bin" >/dev/null || MISSING+=("$bin"); done
 if ((${#MISSING[@]})); then
@@ -107,7 +109,7 @@ ok "git, curl, openssl vorhanden"
 if command -v mysqldump >/dev/null; then ok "mysqldump vorhanden (für Backups in update.sh)"; else warn "mysqldump fehlt – update.sh benötigt es für Datenbank-Backups (Paket: default-mysql-client oder mysql-client)"; fi
 
 # ---------- 3. Node.js ----------------------------------------------------------
-step "3/13 Node.js prüfen"
+step "3/15 Node.js prüfen"
 node_major() { node -v 2>/dev/null | sed -E 's/^v([0-9]+).*/\1/'; }
 if ! command -v node >/dev/null || (( $(node_major) < REQUIRED_NODE_MAJOR )); then
   warn "Node.js >= ${REQUIRED_NODE_MAJOR} wird benötigt (gefunden: $(node -v 2>/dev/null || echo 'keins'))."
@@ -121,7 +123,7 @@ fi
 ok "Node.js $(node -v), npm $(npm -v)"
 
 # ---------- 4. Projektverzeichnis & Benutzer -------------------------------------
-step "4/13 Projektverzeichnis und Systembenutzer"
+step "4/15 Projektverzeichnis und Systembenutzer"
 if ! id "$APP_USER" >/dev/null 2>&1; then
   confirm "Systembenutzer '$APP_USER' anlegen?" y || fail "Benutzer wird benötigt."
   useradd --system --home-dir "$APP_DIR" --shell /usr/sbin/nologin "$APP_USER"
@@ -140,19 +142,19 @@ chown "$APP_USER:$APP_USER" "$APP_DIR"
 ok "$APP_DIR bereit"
 
 # ---------- 5. Repository klonen -----------------------------------------------
-step "5/13 Repository klonen"
+step "5/15 Repository klonen"
 runuser -u "$APP_USER" -- git clone --branch "$BRANCH" --depth 50 "$REPO_URL" "$APP_DIR"
 ok "Version: $(runuser -u "$APP_USER" -- git -C "$APP_DIR" describe --tags --always 2>/dev/null)"
 
 # ---------- 6. Dependencies -----------------------------------------------------
-step "6/13 Abhängigkeiten installieren (npm ci)"
+step "6/15 Abhängigkeiten installieren (npm ci)"
 cd "$APP_DIR"
 # Desktop-Abhängigkeiten (Electron) werden auf dem Server nicht benötigt.
 as_app env ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
 ok "npm-Pakete installiert"
 
 # ---------- 7. Umgebungsvariablen ------------------------------------------------
-step "7/13 Umgebungsvariablen (backend/.env)"
+step "7/15 Umgebungsvariablen (backend/.env)"
 ENV_FILE="$APP_DIR/backend/.env"
 if [[ -f "$ENV_FILE" ]]; then
   warn "backend/.env existiert bereits – wird NICHT überschrieben."
@@ -165,7 +167,7 @@ else
   ask DB_USER "Datenbankbenutzer" "startup_sim"
   ask DB_PASSWORD "Datenbankpasswort" "" secret
   [[ -n "$DB_PASSWORD" ]] || fail "Ein Datenbankpasswort ist erforderlich."
-  ask PUBLIC_URL "Öffentliche Adresse des Spiels (z. B. https://spiel.example.de)" ""
+  ask PUBLIC_URL "Öffentliche Adresse des Spiels" "http://${SERVER_IP}"
   ENC_PW=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_PASSWORD")
   ENC_USER=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_USER")
   JWT_SECRET=$(openssl rand -hex 48)
@@ -191,28 +193,28 @@ EOF
 fi
 
 # ---------- 8. Datenbankverbindung ----------------------------------------------
-step "8/13 Backend bauen und Datenbankverbindung prüfen"
+step "8/15 Backend bauen und Datenbankverbindung prüfen"
 as_app npm run build:backend
 cd "$APP_DIR/backend"
 as_app npm run db:check || fail "Keine Verbindung zur Datenbank. Zugangsdaten in backend/.env prüfen."
 
 # ---------- 9. Migrationen --------------------------------------------------------
-step "9/13 Datenbankmigrationen ausführen"
+step "9/15 Datenbankmigrationen ausführen"
 as_app npx prisma migrate deploy
 as_app npm run db:seed:prod
 ok "Schema aktuell, Stammdaten geladen"
 
 # ---------- 10./11. Frontend & Backend bauen --------------------------------------
-step "10/13 Frontend bauen"
+step "10/15 Frontend bauen"
 cd "$APP_DIR"
 as_app npm run build:frontend
 ok "frontend/dist erstellt"
-step "11/13 Backend-Build prüfen"
+step "11/15 Backend-Build prüfen"
 [[ -f "$APP_DIR/backend/dist/src/server.js" ]] || fail "Backend-Build fehlt."
 ok "backend/dist bereit"
 
 # ---------- 12. Dienst starten ------------------------------------------------------
-step "12/13 Anwendung als systemd-Dienst starten"
+step "12/15 Anwendung als systemd-Dienst starten"
 UNIT="/etc/systemd/system/${SERVICE_NAME}.service"
 write_unit() {
   cat > "$UNIT" <<EOF
@@ -250,7 +252,7 @@ systemctl enable --now "$SERVICE_NAME"
 ok "Dienst gestartet"
 
 # ---------- 13. Healthcheck --------------------------------------------------------
-step "13/13 Healthcheck"
+step "13/15 Healthcheck"
 for _ in $(seq 1 30); do
   if curl -fsS "http://127.0.0.1:${APP_PORT}/api/health" >/tmp/startup-sim-health.json 2>/dev/null; then
     ok "Server antwortet: $(cat /tmp/startup-sim-health.json)"
@@ -264,6 +266,44 @@ if [[ "${HEALTH_OK:-0}" != "1" ]]; then
   fail "Healthcheck fehlgeschlagen. Logs siehe oben (journalctl -u $SERVICE_NAME)."
 fi
 
+# ---------- 14. Webserver (Nginx) ----------------------------------------------------
+step "14/15 Webserver (Nginx) für http://${SERVER_IP} anbinden"
+NGINX_CONF="/etc/nginx/sites-enabled/startup-simulator.conf"
+NGINX_DONE=0
+[[ "$CLOUDPANEL" == "1" ]] && echo "  CloudPanel erkannt: Der neue Block gilt nur für Anfragen an ${SERVER_IP}; CloudPanel-Sites bleiben unberührt."
+if ! command -v nginx >/dev/null; then
+  warn "Nginx nicht gefunden – bitte manuell einrichten (docs/nginx/startup-simulator-ip.conf)."
+elif [[ -e "$NGINX_CONF" ]]; then
+  warn "$NGINX_CONF existiert bereits – wird nicht verändert."
+  NGINX_DONE=1
+elif grep -rqsF -- "server_name ${SERVER_IP}" /etc/nginx/ 2>/dev/null; then
+  warn "Für ${SERVER_IP} existiert bereits ein Nginx-Serverblock – wird nicht verändert."
+  warn "Bitte dort auf 127.0.0.1:${APP_PORT} weiterleiten (inkl. WebSocket-Header, siehe docs/nginx/startup-simulator-ip.conf)."
+elif confirm "Nginx-Serverblock für http://${SERVER_IP} → 127.0.0.1:${APP_PORT} anlegen ($NGINX_CONF)?" y; then
+  sed -e "s/__SERVER_IP__/${SERVER_IP}/g" -e "s/__PORT__/${APP_PORT}/g" "$APP_DIR/docs/nginx/startup-simulator-ip.conf" > "$NGINX_CONF"
+  if nginx -t 2>/tmp/startup-sim-nginx.log; then
+    systemctl reload nginx
+    ok "Nginx neu geladen – Spiel erreichbar unter http://${SERVER_IP}/"
+    NGINX_DONE=1
+  else
+    cat /tmp/startup-sim-nginx.log >&2
+    rm -f "$NGINX_CONF"
+    warn "Nginx-Konfigurationstest fehlgeschlagen – Datei wieder entfernt, bestehende Konfiguration unverändert."
+  fi
+else
+  warn "Übersprungen. Vorlage: $APP_DIR/docs/nginx/startup-simulator-ip.conf"
+fi
+
+# ---------- 15. Windows-Client bereitstellen --------------------------------------------
+step "15/15 Windows-Client auf dem Server bereitstellen"
+if bash "$APP_DIR/scripts/fetch-client.sh" --dir "$APP_DIR"; then
+  ok "Download unter http://${SERVER_IP}/ (Startseite → Windows-App)"
+else
+  warn "Noch kein Client bereitgestellt. Später nachholen mit:"
+  warn "  sudo bash $APP_DIR/scripts/fetch-client.sh                      (aus GitHub-Release)"
+  warn "  sudo bash $APP_DIR/scripts/fetch-client.sh --from-dir <ordner>  (lokal gebaute EXE)"
+fi
+
 # ---------- Abschluss ------------------------------------------------------------------
 echo
 if confirm "Jetzt ein Administratorkonto anlegen?" y; then
@@ -272,30 +312,16 @@ if confirm "Jetzt ein Administratorkonto anlegen?" y; then
   cd "$APP_DIR/backend" && as_app npm run admin:create -- "$ADMIN_EMAIL" "$ADMIN_NAME"
 fi
 
+NGINX_HINT=""
+[[ "$NGINX_DONE" == "1" ]] || NGINX_HINT="(nach Einrichtung von Nginx)"
 cat <<EOF
 
 ${C_BOLD}${C_GREEN}Installation abgeschlossen.${C_RESET}
 
-${C_BOLD}Nächster Schritt – Webserver (Nginx) anbinden:${C_RESET}
-EOF
-if [[ "$CLOUDPANEL" == "1" ]]; then
-cat <<EOF
-  CloudPanel → Sites → Add Site → "Create a Node.js Site"
-    Domain:   <deine Domain>
-    Node.js:  ${REQUIRED_NODE_MAJOR}     App Port: ${APP_PORT}
-  Danach im Vhost-Editor sicherstellen, dass WebSockets weitergeleitet werden
-  (proxy_http_version 1.1; Upgrade/Connection-Header) – siehe docs/INSTALLATION.md.
-  SSL: CloudPanel → Site → SSL/TLS → Let's Encrypt.
-  Hinweis: Den Node-Prozess startet systemd – in CloudPanel KEIN zweites "npm start" einrichten.
-EOF
-else
-cat <<EOF
-  Beispielkonfiguration: docs/nginx/startup-simulator.conf
-EOF
-fi
-cat <<EOF
+  Spiel im Browser:  http://${SERVER_IP}/ ${NGINX_HINT}
+  Windows-App:       auf der Startseite herunterladen – verbindet sich automatisch mit ${SERVER_IP}
 
-  Dienst:     systemctl status ${SERVICE_NAME}
-  Logs:       journalctl -u ${SERVICE_NAME} -f
-  Update:     sudo bash ${APP_DIR}/scripts/update.sh
+  Dienst:   systemctl status ${SERVICE_NAME}
+  Logs:     journalctl -u ${SERVICE_NAME} -f
+  Update:   sudo bash ${APP_DIR}/scripts/update.sh
 EOF

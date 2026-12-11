@@ -10,7 +10,7 @@ export function GameClock({ clock, compact = false }: { clock: WorldClockState |
   }, [clock]);
   if (!clock) return <span className="muted">–</span>;
   const d = currentGameDateTime(clock);
-  if (compact) return <span className="mono">{formatGameDate(d)}</span>;
+  if (compact) return <span className="num">{formatGameDate(d)}</span>;
   return (
     <div className="game-clock">
       <div className="game-clock__date">{formatGameDate(d)}</div>
