@@ -1,0 +1,1346 @@
+// ============================================================================
+// STARTUP SIMULATOR – Datenbankmodell (MySQL 8.4)
+// ----------------------------------------------------------------------------
+// Konventionen:
+//  * Tabellennamen in snake_case (@@map), Modellnamen in PascalCase.
+//  * Geldbeträge IMMER als BIGINT in Cent (Feldsuffix "Cents").
+//  * Prozentwerte/Anteile in Basispunkten (Suffix "Bp", 10000 = 100 %).
+//  * Spielzeitpunkte als ganzzahliger Spieltag (Suffix "GameDay").
+//  * Alles Spielrelevante hängt an einer Welt (worldId) -> Welten sind isoliert.
+// ============================================================================
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ============================================================================
+// 1. ACCOUNTS, SITZUNGEN, ADMINISTRATION
+// ============================================================================
+
+enum UserRole {
+  PLAYER
+  MODERATOR
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum ClientType {
+  WEB
+  DESKTOP
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique @db.VarChar(190)
+  username     String     @unique @db.VarChar(32)
+  displayName  String     @db.VarChar(60)
+  passwordHash String     @db.VarChar(100)
+  role         UserRole   @default(PLAYER)
+  status       UserStatus @default(ACTIVE)
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  sessions          Session[]
+  ownedWorlds       World[]             @relation("WorldOwner")
+  memberships       WorldMember[]
+  createdInvites    WorldInvite[]
+  auditLogs         AuditLog[]
+  companiesCreated  Company[]           @relation("CompanyCreator")
+  companyMembers    CompanyMember[]
+  shareholdings     Shareholding[]
+  documents         BusinessDocument[]
+  documentVersions  DocumentVersion[]
+  negotiationRounds InvestorNegotiation[]
+
+  @@map("users")
+}
+
+model Session {
+  id               String     @id @default(cuid())
+  userId           String
+  refreshTokenHash String     @unique @db.VarChar(64)
+  clientType       ClientType @default(WEB)
+  userAgent        String?    @db.VarChar(255)
+  ipAddress        String?    @db.VarChar(64)
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime   @default(now())
+  createdAt        DateTime   @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  worldId   String?
+  action    String   @db.VarChar(80)
+  details   Json?
+  ipAddress String?  @db.VarChar(64)
+  createdAt DateTime @default(now())
+
+  user  User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  world World? @relation(fields: [worldId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+/// Globale Server-Einstellungen (Schlüssel/Wert), über das Admin-Panel pflegbar.
+model ServerSetting {
+  key       String   @id @db.VarChar(80)
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("server_settings")
+}
+
+// ============================================================================
+// 2. SPIELWELTEN, MITGLIEDSCHAFT, SPIELZEIT
+// ============================================================================
+
+enum WorldVisibility {
+  PUBLIC
+  PRIVATE
+}
+
+enum WorldMode {
+  CAREER
+  SANDBOX
+}
+
+enum Difficulty {
+  EASY
+  NORMAL
+  HARD
+  REALISTIC
+}
+
+enum WorldStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum WorldMemberRole {
+  OWNER
+  ADMIN
+  PLAYER
+}
+
+model World {
+  id          String          @id @default(cuid())
+  name        String          @db.VarChar(60)
+  slug        String          @unique @db.VarChar(80)
+  description String          @default("") @db.VarChar(500)
+  visibility  WorldVisibility
+  mode        WorldMode
+  difficulty  Difficulty
+  status      WorldStatus     @default(ACTIVE)
+  maxPlayers  Int             @default(50)
+  ownerId     String
+  settings    Json?
+
+  // --- Spielzeit (serverseitig, überlebt Neustarts) ---
+  gameStartDate  DateTime @db.Date
+  currentGameDay Int      @default(0)
+  dayProgressMs  Int      @default(0)
+  msPerGameDay   Int      @default(600000)
+  lastTickAt     DateTime @default(now())
+  /// Optimistische Sperre: verhindert doppelte Tagesverarbeitung.
+  clockVersion   Int      @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  owner       User          @relation("WorldOwner", fields: [ownerId], references: [id])
+  members     WorldMember[]
+  invites     WorldInvite[]
+  events      WorldEvent[]
+  auditLogs   AuditLog[]
+  properties  WorldProperty[]
+  cityStates  WorldCityState[]
+  companies   Company[]
+  ledgerAccts LedgerAccount[]
+  journal     JournalEntry[]
+  loans       Loan[]
+  freelance   FreelanceProject[]
+  pitchEvents PitchEvent[]
+  investors   Investor[]
+  documents   BusinessDocument[]
+
+  @@index([visibility, status])
+  @@map("worlds")
+}
+
+model WorldMember {
+  id       String          @id @default(cuid())
+  worldId  String
+  userId   String
+  role     WorldMemberRole @default(PLAYER)
+  /// Gewählter Gründungsweg dieses Spielers in dieser Welt (Phase 3).
+  foundingPath FoundingPath?
+  joinedAt DateTime        @default(now())
+  lastSeenAt DateTime      @default(now())
+
+  world World @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  familyProfile    FamilyProfile?
+  savings          FounderSavings?
+  sideJobs         SideJob[]
+  freelanceOrders  FreelanceOrder[]
+  income           FounderIncome[]
+  pitchApplications PitchApplication[]
+
+  @@unique([worldId, userId])
+  @@index([userId])
+  @@map("world_members")
+}
+
+model WorldInvite {
+  id          String   @id @default(cuid())
+  worldId     String
+  code        String   @unique @db.VarChar(40)
+  createdById String
+  maxUses     Int      @default(10)
+  uses        Int      @default(0)
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  world     World @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  createdBy User  @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@map("world_invites")
+}
+
+/// Ereignisprotokoll einer Welt (Spieltag-Wechsel, Gründungen, Deals …).
+model WorldEvent {
+  id        String   @id @default(cuid())
+  worldId   String
+  gameDay   Int
+  type      String   @db.VarChar(60)
+  message   String   @db.VarChar(500)
+  data      Json?
+  createdAt DateTime @default(now())
+
+  world World @relation(fields: [worldId], references: [id], onDelete: Cascade)
+
+  @@index([worldId, createdAt])
+  @@map("world_events")
+}
+
+// ============================================================================
+// 3. STAMMDATEN: BRANCHEN, GEOGRAFIE, IMMOBILIEN
+// ============================================================================
+
+model Industry {
+  id                  String @id @db.VarChar(40)
+  name                String @db.VarChar(80)
+  category            String @db.VarChar(30)
+  description         String @db.VarChar(500)
+  grossMarginBp       Int
+  capitalIntensity    Int
+  regulation          Int
+  marketGrowthBp      Int
+  avgMonthlyWageCents BigInt
+
+  companies           Company[]
+  investorPreferences InvestorPreference[]
+  startupIdeas        StartupIdea[]
+  documentTemplates   DocumentTemplate[]
+  freelanceProjects   FreelanceProject[]
+
+  @@map("industries")
+}
+
+model Region {
+  id      String @id @db.VarChar(40)
+  name    String @db.VarChar(80)
+  country String @db.VarChar(2)
+  cities  City[]
+
+  @@map("regions")
+}
+
+model City {
+  id                  String @id @db.VarChar(40)
+  regionId            String
+  name                String @db.VarChar(80)
+  latitude            Float
+  longitude           Float
+  population          Int
+  /// Kaufkraftindex (100 = Bundesdurchschnitt)
+  purchasingPower     Int    @default(100)
+  /// Mietpreisindex (100 = Durchschnitt)
+  rentIndex           Int    @default(100)
+  /// Lohnniveau (100 = Durchschnitt)
+  wageIndex           Int    @default(100)
+
+  region      Region           @relation(fields: [regionId], references: [id])
+  worldStates WorldCityState[]
+  properties  WorldProperty[]
+  companies   Company[]
+
+  @@map("cities")
+}
+
+/// Weltspezifischer, dynamischer Zustand einer Stadt (Konjunktur, Nachfrage).
+model WorldCityState {
+  id             String @id @default(cuid())
+  worldId        String
+  cityId         String
+  economyIndex   Int    @default(100)
+  demandIndex    Int    @default(100)
+  unemploymentBp Int    @default(550)
+
+  world World @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  city  City  @relation(fields: [cityId], references: [id])
+
+  @@unique([worldId, cityId])
+  @@map("world_city_states")
+}
+
+enum PropertyType {
+  OFFICE
+  WORKSHOP
+  WAREHOUSE
+  PRODUCTION
+  RETAIL
+  COWORKING
+}
+
+enum PropertyStatus {
+  AVAILABLE
+  RENTED
+  SOLD
+}
+
+model WorldProperty {
+  id               String         @id @default(cuid())
+  worldId          String
+  cityId           String
+  type             PropertyType
+  name             String         @db.VarChar(120)
+  sizeSqm          Int
+  monthlyRentCents BigInt
+  purchasePriceCents BigInt
+  status           PropertyStatus @default(AVAILABLE)
+  tenantCompanyId  String?
+  leaseStartGameDay Int?
+
+  world  World    @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  city   City     @relation(fields: [cityId], references: [id])
+  tenant Company? @relation(fields: [tenantCompanyId], references: [id], onDelete: SetNull)
+
+  @@index([worldId, cityId, status])
+  @@map("world_properties")
+}
+
+// ============================================================================
+// 4. UNTERNEHMEN, ANTEILE
+// ============================================================================
+
+enum FoundingPath {
+  FAMILY
+  BOOTSTRAP
+  INVESTOR
+}
+
+enum LegalForm {
+  EINZELUNTERNEHMEN
+  GBR
+  UG
+  GMBH
+  AG
+}
+
+enum CompanyStatus {
+  PLANNING
+  FOUNDED
+  ACTIVE
+  INSOLVENT
+  DISSOLVED
+}
+
+model Company {
+  id                String        @id @default(cuid())
+  worldId           String
+  name              String        @db.VarChar(80)
+  legalForm         LegalForm
+  industryId        String
+  status            CompanyStatus @default(PLANNING)
+  foundingPath      FoundingPath
+  headquartersCityId String?
+  description       String        @default("") @db.VarChar(1000)
+  isNpc             Boolean       @default(false)
+  totalShares       Int           @default(10000)
+  shareCapitalCents BigInt        @default(0)
+  foundedGameDay    Int?
+  createdById       String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  world        World          @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  industry     Industry       @relation(fields: [industryId], references: [id])
+  headquarters City?          @relation(fields: [headquartersCityId], references: [id])
+  createdBy    User?          @relation("CompanyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  members      CompanyMember[]
+  shareholders Shareholding[] @relation("ShareholdingCompany")
+  heldShares   Shareholding[] @relation("ShareholdingHolderCompany")
+  properties   WorldProperty[]
+  ledgerAccts  LedgerAccount[]
+  journal      JournalEntry[]
+  loans        Loan[]
+  documents    BusinessDocument[]
+  pitchApplications PitchApplication[]
+  investorOffers    InvestorOffer[]
+  investorTxs       InvestorTransaction[]
+
+  @@unique([worldId, name])
+  @@map("companies")
+}
+
+enum CompanyMemberRole {
+  FOUNDER
+  COFOUNDER
+  MANAGER
+}
+
+model CompanyMember {
+  id        String            @id @default(cuid())
+  companyId String
+  userId    String
+  role      CompanyMemberRole
+  joinedAt  DateTime          @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@map("company_members")
+}
+
+enum ShareholderType {
+  USER
+  INVESTOR
+  COMPANY
+}
+
+/// Unternehmensanteile (Cap Table). Summe shares je Company == Company.totalShares.
+model Shareholding {
+  id              String          @id @default(cuid())
+  companyId       String
+  holderType      ShareholderType
+  userId          String?
+  investorId      String?
+  holderCompanyId String?
+  shares          Int
+  /// Mitspracherechte (z. B. Vetorecht, Beiratssitz) als strukturierte Liste.
+  rights          Json?
+  acquiredGameDay Int
+
+  company       Company   @relation("ShareholdingCompany", fields: [companyId], references: [id], onDelete: Cascade)
+  user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  investor      Investor? @relation(fields: [investorId], references: [id], onDelete: SetNull)
+  holderCompany Company?  @relation("ShareholdingHolderCompany", fields: [holderCompanyId], references: [id], onDelete: SetNull)
+
+  @@index([companyId])
+  @@map("shareholdings")
+}
+
+// ============================================================================
+// 5. FINANZSYSTEM: DOPPELTE BUCHFÜHRUNG, KREDITE
+// ============================================================================
+
+enum LedgerOwnerType {
+  COMPANY
+  FOUNDER
+  INVESTOR
+  SYSTEM
+}
+
+enum LedgerAccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
+}
+
+/// Konto im Kontenrahmen (angelehnt an SKR 03/04).
+model LedgerAccount {
+  id           String            @id @default(cuid())
+  worldId      String
+  ownerType    LedgerOwnerType
+  ownerId      String            @db.VarChar(40)
+  companyId    String?
+  code         String            @db.VarChar(10)
+  name         String            @db.VarChar(80)
+  type         LedgerAccountType
+  /// Gecachter Saldo (Soll - Haben bei Aktiv/Aufwand, Haben - Soll sonst).
+  balanceCents BigInt            @default(0)
+
+  world   World         @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  company Company?      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lines   JournalLine[]
+
+  @@unique([worldId, ownerType, ownerId, code])
+  @@map("ledger_accounts")
+}
+
+/// Buchungssatz. idempotencyKey verhindert doppelte Transaktionen.
+model JournalEntry {
+  id             String   @id @default(cuid())
+  worldId        String
+  companyId      String?
+  gameDay        Int
+  description    String   @db.VarChar(255)
+  idempotencyKey String   @unique @db.VarChar(120)
+  createdAt      DateTime @default(now())
+
+  world   World         @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  company Company?      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  lines   JournalLine[]
+  investorTransaction InvestorTransaction?
+
+  @@index([worldId, gameDay])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id          String @id @default(cuid())
+  entryId     String
+  accountId   String
+  debitCents  BigInt @default(0)
+  creditCents BigInt @default(0)
+
+  entry   JournalEntry  @relation(fields: [entryId], references: [id], onDelete: Cascade)
+  account LedgerAccount @relation(fields: [accountId], references: [id])
+
+  @@index([accountId])
+  @@map("journal_lines")
+}
+
+enum LoanStatus {
+  REQUESTED
+  ACTIVE
+  REPAID
+  DEFAULTED
+  REJECTED
+}
+
+model Loan {
+  id                    String     @id @default(cuid())
+  worldId               String
+  companyId             String
+  lenderName            String     @db.VarChar(80)
+  principalCents        BigInt
+  outstandingCents      BigInt
+  interestRateBp        Int
+  termMonths            Int
+  monthlyPaymentCents   BigInt
+  status                LoanStatus @default(REQUESTED)
+  startGameDay          Int?
+
+  world   World   @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("loans")
+}
+
+// ============================================================================
+// 6. GRÜNDUNGSFINANZIERUNG A: FAMILIE
+// ============================================================================
+
+enum FamilyWealthLevel {
+  LOW
+  MIDDLE
+  UPPER_MIDDLE
+  WEALTHY
+}
+
+model FamilyProfile {
+  id             String            @id @default(cuid())
+  memberId       String            @unique
+  familyName     String            @db.VarChar(80)
+  wealthLevel    FamilyWealthLevel
+  /// Unterstützungsbereitschaft 0–100
+  willingness    Int
+  /// Beziehungsqualität 0–100 (sinkt bei nicht eingehaltenen Absprachen)
+  relationship   Int               @default(70)
+  /// Bedingungen der Familie (z. B. "Rückzahlung bei Gewinn", "Mitsprache")
+  conditions     Json?
+  createdAt      DateTime          @default(now())
+
+  member  WorldMember          @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  budget  FamilyBudget?
+  offers  FamilySupportOffer[]
+  history FamilySupportHistory[]
+
+  @@map("family_profiles")
+}
+
+model FamilyBudget {
+  id                         String @id @default(cuid())
+  familyProfileId            String @unique
+  totalBudgetCents           BigInt
+  availableCents             BigInt
+  monthlySupportCapacityCents BigInt
+  /// Wie viele weitere Anfragen pro Spieljahr ohne Beziehungsverlust möglich sind
+  requestsPerYear            Int    @default(2)
+  requestsUsedThisYear       Int    @default(0)
+
+  familyProfile FamilyProfile @relation(fields: [familyProfileId], references: [id], onDelete: Cascade)
+
+  @@map("family_budgets")
+}
+
+enum FamilySupportType {
+  ONE_TIME_GIFT
+  MONTHLY_SUPPORT
+  INTEREST_FREE_LOAN
+  LOAN_WITH_REPAYMENT
+  NON_REPAYABLE_GRANT
+  LIMITED_STARTING_CAPITAL
+}
+
+enum OfferStatus {
+  REQUESTED
+  OFFERED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  WITHDRAWN
+}
+
+model FamilySupportOffer {
+  id                 String            @id @default(cuid())
+  familyProfileId    String
+  type               FamilySupportType
+  amountCents        BigInt            @default(0)
+  monthlyAmountCents BigInt            @default(0)
+  months             Int               @default(0)
+  interestRateBp     Int               @default(0)
+  conditions         Json?
+  /// Begründung des Spielers bei Nachforderungen
+  reason             String?           @db.VarChar(1000)
+  status             OfferStatus       @default(OFFERED)
+  createdGameDay     Int
+  decidedGameDay     Int?
+
+  familyProfile FamilyProfile @relation(fields: [familyProfileId], references: [id], onDelete: Cascade)
+  loan          FamilyLoan?
+
+  @@map("family_support_offers")
+}
+
+enum RepaymentStatus {
+  ACTIVE
+  REPAID
+  OVERDUE
+  FORGIVEN
+}
+
+model FamilyLoan {
+  id                    String          @id @default(cuid())
+  offerId               String          @unique
+  principalCents        BigInt
+  outstandingCents      BigInt
+  interestRateBp        Int
+  monthlyRepaymentCents BigInt
+  graceMonths           Int             @default(0)
+  startGameDay          Int
+  status                RepaymentStatus @default(ACTIVE)
+
+  offer FamilySupportOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+
+  @@map("family_loans")
+}
+
+model FamilySupportHistory {
+  id              String   @id @default(cuid())
+  familyProfileId String
+  eventType       String   @db.VarChar(60)
+  amountCents     BigInt   @default(0)
+  gameDay         Int
+  note            String?  @db.VarChar(500)
+  createdAt       DateTime @default(now())
+
+  familyProfile FamilyProfile @relation(fields: [familyProfileId], references: [id], onDelete: Cascade)
+
+  @@map("family_support_history")
+}
+
+// ============================================================================
+// 7. GRÜNDUNGSFINANZIERUNG B: EIGENFINANZIERUNG / BOOTSTRAPPING
+// ============================================================================
+
+model FounderSavings {
+  id                String @id @default(cuid())
+  memberId          String @unique
+  initialCents      BigInt
+  balanceCents      BigInt
+  /// Private Lebenshaltungskosten pro Monat (werden monatlich abgebucht)
+  monthlyLivingCostCents BigInt @default(110000)
+
+  member WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("founder_savings")
+}
+
+enum EngagementStatus {
+  OPEN
+  ACTIVE
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+model SideJob {
+  id              String           @id @default(cuid())
+  memberId        String
+  title           String           @db.VarChar(120)
+  employer        String           @db.VarChar(120)
+  hoursPerWeek    Int
+  hourlyWageCents BigInt
+  startGameDay    Int
+  endGameDay      Int?
+  status          EngagementStatus @default(ACTIVE)
+
+  member WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("side_jobs")
+}
+
+/// Marktplatz für Freelance-Aufträge innerhalb einer Welt.
+model FreelanceProject {
+  id              String           @id @default(cuid())
+  worldId         String
+  industryId      String?
+  title           String           @db.VarChar(160)
+  description     String           @db.VarChar(1000)
+  clientName      String           @db.VarChar(120)
+  budgetCents     BigInt
+  effortDays      Int
+  requiredSkill   Int              @default(1)
+  expiresGameDay  Int
+  status          EngagementStatus @default(OPEN)
+
+  world    World            @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  industry Industry?        @relation(fields: [industryId], references: [id])
+  orders   FreelanceOrder[]
+
+  @@index([worldId, status])
+  @@map("freelance_projects")
+}
+
+model FreelanceOrder {
+  id               String           @id @default(cuid())
+  projectId        String
+  memberId         String
+  agreedPriceCents BigInt
+  startGameDay     Int
+  dueGameDay       Int
+  quality          Int?
+  status           EngagementStatus @default(ACTIVE)
+
+  project FreelanceProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  member  WorldMember      @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("freelance_orders")
+}
+
+enum FounderIncomeSource {
+  SIDE_JOB
+  FREELANCE
+  SERVICE
+  PRESALE
+  CUSTOMER_DEPOSIT
+  SAVINGS_INTEREST
+  FAMILY
+}
+
+model FounderIncome {
+  id          String              @id @default(cuid())
+  memberId    String
+  source      FounderIncomeSource
+  amountCents BigInt
+  gameDay     Int
+  referenceId String?             @db.VarChar(40)
+  note        String?             @db.VarChar(255)
+  /// Verhindert doppelte Gutschriften (z. B. "sidejob:<id>:<monat>")
+  idempotencyKey String           @unique @db.VarChar(120)
+
+  member WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, gameDay])
+  @@map("founder_income")
+}
+
+// ============================================================================
+// 8. DOKUMENTENWERKSTATT
+// ============================================================================
+
+enum DocumentType {
+  BUSINESS_PLAN
+  EXECUTIVE_SUMMARY
+  PITCH_DECK
+  FINANCIAL_PLAN
+  REVENUE_FORECAST
+  COST_PLAN
+  MARKET_ANALYSIS
+  COMPETITOR_ANALYSIS
+  PRODUCT_DESCRIPTION
+  MARKETING_STRATEGY
+  FOUNDER_PROFILE
+  CAPITAL_REQUIREMENTS_PLAN
+}
+
+enum DocumentStatus {
+  DRAFT
+  FINAL
+  SUBMITTED
+}
+
+model BusinessDocument {
+  id               String         @id @default(cuid())
+  worldId          String
+  companyId        String?
+  ownerId          String
+  type             DocumentType
+  title            String         @db.VarChar(160)
+  status           DocumentStatus @default(DRAFT)
+  currentVersion   Int            @default(1)
+  /// Ergebnis der letzten Qualitätsanalyse (0–100) und Detailwerte
+  qualityScore     Int?
+  scoreDetails     Json?
+  templateId       String?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  world    World             @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  company  Company?          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  owner    User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  template DocumentTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  versions DocumentVersion[]
+  exports  DocumentExport[]
+  pitchDocuments PitchDocument[]
+  pitchDecks     PitchDeck[]
+
+  @@index([worldId, ownerId])
+  @@map("business_documents")
+}
+
+model DocumentVersion {
+  id          String   @id @default(cuid())
+  documentId  String
+  version     Int
+  content     Json
+  note        String?  @db.VarChar(255)
+  createdById String
+  createdAt   DateTime @default(now())
+
+  document  BusinessDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  createdBy User             @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  exports   DocumentExport[]
+
+  @@unique([documentId, version])
+  @@map("document_versions")
+}
+
+model DocumentTemplate {
+  id          String       @id @default(cuid())
+  type        DocumentType
+  name        String       @db.VarChar(120)
+  description String       @db.VarChar(500)
+  industryId  String?
+  content     Json
+
+  industry  Industry?          @relation(fields: [industryId], references: [id])
+  documents BusinessDocument[]
+
+  @@map("document_templates")
+}
+
+model DocumentExport {
+  id         String   @id @default(cuid())
+  documentId String
+  versionId  String
+  format     String   @default("PDF") @db.VarChar(10)
+  filePath   String   @db.VarChar(255)
+  sizeBytes  Int
+  createdAt  DateTime @default(now())
+
+  document BusinessDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  version  DocumentVersion  @relation(fields: [versionId], references: [id], onDelete: Cascade)
+
+  @@map("document_exports")
+}
+
+// ============================================================================
+// 9. PITCH-SYSTEM
+// ============================================================================
+
+enum PitchEventStatus {
+  ANNOUNCED
+  APPLICATIONS_OPEN
+  APPLICATIONS_CLOSED
+  RUNNING
+  FINISHED
+}
+
+model PitchEvent {
+  id                         String           @id @default(cuid())
+  worldId                    String
+  title                      String           @db.VarChar(120)
+  showName                   String           @db.VarChar(80)
+  applicationDeadlineGameDay Int
+  eventGameDay               Int
+  maxSlots                   Int              @default(8)
+  status                     PitchEventStatus @default(APPLICATIONS_OPEN)
+
+  world        World              @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  applications PitchApplication[]
+  appointments PitchAppointment[]
+  jury         PitchEventJury[]
+
+  @@map("pitch_events")
+}
+
+/// Zuordnung der Jury-Investoren zu einer Pitch-Veranstaltung.
+model PitchEventJury {
+  eventId    String
+  investorId String
+
+  event    PitchEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  investor Investor   @relation(fields: [investorId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, investorId])
+  @@map("pitch_event_jury")
+}
+
+enum PitchApplicationStatus {
+  DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  ACCEPTED
+  REJECTED
+  PITCHED
+  WITHDRAWN
+}
+
+model PitchApplication {
+  id                  String                 @id @default(cuid())
+  eventId             String
+  memberId            String
+  companyId           String
+  status              PitchApplicationStatus @default(DRAFT)
+  problem             String                 @db.Text
+  solution            String                 @db.Text
+  targetGroup         String                 @db.Text
+  marketPotential     String                 @db.Text
+  marketSizeCents     BigInt                 @default(0)
+  competitors         String                 @db.Text
+  businessModel       String                 @db.Text
+  plannedPriceCents   BigInt
+  productionCostCents BigInt
+  capitalNeedCents    BigInt
+  useOfFunds          String                 @db.Text
+  askAmountCents      BigInt
+  offeredEquityBp     Int
+  submittedGameDay    Int?
+  reviewScore         Int?
+  reviewNotes         Json?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  event        PitchEvent          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  member       WorldMember         @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  company      Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  documents    PitchDocument[]
+  decks        PitchDeck[]
+  scores       PitchScore[]
+  appointment  PitchAppointment?
+  presentation PitchPresentation?
+  offers       InvestorOffer[]
+
+  @@unique([eventId, companyId])
+  @@map("pitch_applications")
+}
+
+model PitchDocument {
+  id            String @id @default(cuid())
+  applicationId String
+  documentId    String
+  /// Eingereichte Versionsnummer (eingefroren)
+  version       Int
+
+  application PitchApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  document    BusinessDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@unique([applicationId, documentId])
+  @@map("pitch_documents")
+}
+
+model PitchDeck {
+  id            String  @id @default(cuid())
+  applicationId String
+  documentId    String?
+  slides        Json
+  createdAt     DateTime @default(now())
+
+  application PitchApplication  @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  document    BusinessDocument? @relation(fields: [documentId], references: [id], onDelete: SetNull)
+
+  @@map("pitch_decks")
+}
+
+enum PitchScoreStage {
+  PRE_REVIEW
+  PRESENTATION
+  FINAL
+}
+
+model PitchScore {
+  id            String          @id @default(cuid())
+  applicationId String
+  investorId    String?
+  stage         PitchScoreStage
+  /// z. B. COMPLETENESS, PLAUSIBILITY, PROFITABILITY, MARKET, FINANCE, CLARITY, INNOVATION, FEASIBILITY
+  category      String          @db.VarChar(40)
+  score         Int
+  comment       String?         @db.VarChar(500)
+
+  application PitchApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  investor    Investor?        @relation(fields: [investorId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, stage])
+  @@map("pitch_scores")
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CHECKED_IN
+  COMPLETED
+  MISSED
+  CANCELLED
+}
+
+model PitchAppointment {
+  id            String            @id @default(cuid())
+  applicationId String            @unique
+  eventId       String
+  slotNumber    Int
+  slotGameDay   Int
+  status        AppointmentStatus @default(SCHEDULED)
+
+  application  PitchApplication   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  event        PitchEvent         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  presentation PitchPresentation?
+
+  @@unique([eventId, slotNumber])
+  @@map("pitch_appointments")
+}
+
+enum PresentationStatus {
+  PREPARING
+  PRESENTING
+  QUESTIONS
+  DELIBERATION
+  OFFERS
+  CLOSED
+}
+
+model PitchPresentation {
+  id            String             @id @default(cuid())
+  applicationId String             @unique
+  appointmentId String             @unique
+  status        PresentationStatus @default(PREPARING)
+  overallScore  Int?
+  startedAt     DateTime?
+  finishedAt    DateTime?
+
+  application PitchApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  appointment PitchAppointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  questions   PitchQuestion[]
+
+  @@map("pitch_presentations")
+}
+
+model PitchQuestion {
+  id             String  @id @default(cuid())
+  presentationId String
+  investorId     String
+  topic          String  @db.VarChar(40)
+  text           String  @db.VarChar(500)
+  /// Antwortoptionen inkl. verdeckter Plausibilitätsbewertung (nie an Client senden!)
+  options        Json
+  sortOrder      Int
+
+  presentation PitchPresentation @relation(fields: [presentationId], references: [id], onDelete: Cascade)
+  investor     Investor          @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  answer       PitchAnswer?
+
+  @@map("pitch_questions")
+}
+
+model PitchAnswer {
+  id                String   @id @default(cuid())
+  questionId        String   @unique
+  selectedOptionKey String?  @db.VarChar(20)
+  freeText          String?  @db.Text
+  plausibilityScore Int
+  investorReaction  String?  @db.VarChar(255)
+  createdAt         DateTime @default(now())
+
+  question PitchQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@map("pitch_answers")
+}
+
+// ============================================================================
+// 10. INVESTOREN
+// ============================================================================
+
+enum NegotiationStyle {
+  FAIR
+  AGGRESSIVE
+  ANALYTICAL
+  PATIENT
+  IMPULSIVE
+}
+
+/// Regelbasierte NPC-Investoren (keine KI) – pro Welt instanziiert.
+model Investor {
+  id        String   @id @default(cuid())
+  worldId   String
+  key       String   @db.VarChar(40)
+  name      String   @db.VarChar(80)
+  title     String   @db.VarChar(120)
+  focus     String   @db.VarChar(120)
+  isNpc     Boolean  @default(true)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  world         World                @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  profile       InvestorProfile?
+  preferences   InvestorPreference[]
+  budget        InvestorBudget?
+  offers        InvestorOffer[]
+  transactions  InvestorTransaction[]
+  shareholdings Shareholding[]
+  juries        PitchEventJury[]
+  scores        PitchScore[]
+  questions     PitchQuestion[]
+
+  @@unique([worldId, key])
+  @@map("investors")
+}
+
+model InvestorProfile {
+  id                  String           @id @default(cuid())
+  investorId          String           @unique
+  bio                 String           @db.Text
+  /// Persönlichkeitsmerkmale, z. B. {"strenge":80,"humor":30,"ungeduld":60}
+  personality         Json
+  negotiationStyle    NegotiationStyle
+  /// Risikobereitschaft 0–100
+  riskTolerance       Int
+  /// Erwartete Mindestrendite p. a. in Basispunkten
+  expectedReturnBp    Int
+  /// Gewünschte Mindestbeteiligung in Basispunkten
+  minEquityBp         Int              @default(1000)
+  reputation          Int              @default(50)
+  avatarSeed          String           @db.VarChar(40)
+
+  investor Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+
+  @@map("investor_profiles")
+}
+
+model InvestorPreference {
+  id         String @id @default(cuid())
+  investorId String
+  industryId String
+  /// -100 (meidet) bis +100 (Lieblingsbranche)
+  affinity   Int
+
+  investor Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  industry Industry @relation(fields: [industryId], references: [id])
+
+  @@unique([investorId, industryId])
+  @@map("investor_preferences")
+}
+
+model InvestorBudget {
+  id             String @id @default(cuid())
+  investorId     String @unique
+  totalCents     BigInt
+  availableCents BigInt
+  reservedCents  BigInt @default(0)
+  maxTicketCents BigInt
+
+  investor Investor @relation(fields: [investorId], references: [id], onDelete: Cascade)
+
+  @@map("investor_budgets")
+}
+
+enum InvestorOfferStatus {
+  OPEN
+  COUNTERED
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+}
+
+model InvestorOffer {
+  id             String              @id @default(cuid())
+  investorId     String
+  companyId      String
+  applicationId  String?
+  amountCents    BigInt
+  equityBp       Int
+  /// Zusatzbedingungen (Beiratssitz, Vetorechte, Meilensteine …)
+  conditions     Json?
+  status         InvestorOfferStatus @default(OPEN)
+  createdGameDay Int
+  expiresGameDay Int
+  /// Reservierung im Investorbudget (verhindert Doppelzusagen)
+  reservedCents  BigInt              @default(0)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  investor     Investor              @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  company      Company               @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  application  PitchApplication?     @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  negotiations InvestorNegotiation[]
+  transaction  InvestorTransaction?
+
+  @@index([companyId, status])
+  @@map("investor_offers")
+}
+
+enum NegotiationActor {
+  FOUNDER
+  INVESTOR
+}
+
+model InvestorNegotiation {
+  id          String           @id @default(cuid())
+  offerId     String
+  round       Int
+  actor       NegotiationActor
+  userId      String?
+  amountCents BigInt
+  equityBp    Int
+  message     String?          @db.VarChar(1000)
+  createdAt   DateTime         @default(now())
+
+  offer InvestorOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  user  User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@unique([offerId, round])
+  @@map("investor_negotiations")
+}
+
+/// Abgeschlossener Finanzierungsvertrag – nur serverseitig nach Prüfung erzeugt.
+model InvestorTransaction {
+  id             String   @id @default(cuid())
+  investorId     String
+  companyId      String
+  offerId        String   @unique
+  journalEntryId String   @unique
+  amountCents    BigInt
+  equityBp       Int
+  sharesIssued   Int
+  postMoneyValuationCents BigInt
+  gameDay        Int
+  createdAt      DateTime @default(now())
+
+  investor     Investor      @relation(fields: [investorId], references: [id], onDelete: Cascade)
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  offer        InvestorOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  journalEntry JournalEntry  @relation(fields: [journalEntryId], references: [id])
+
+  @@map("investor_transactions")
+}
+
+// ============================================================================
+// 11. GRÜNDUNGSBIBLIOTHEK
+// ============================================================================
+
+model StartupCategory {
+  id          String        @id @db.VarChar(40)
+  name        String        @db.VarChar(80)
+  description String        @db.VarChar(500)
+  ideas       StartupIdea[]
+
+  @@map("startup_categories")
+}
+
+model StartupIdea {
+  id                  String     @id @db.VarChar(60)
+  categoryId          String
+  industryId          String
+  title               String     @db.VarChar(120)
+  product             String     @db.VarChar(500)
+  targetGroup         String     @db.VarChar(300)
+  startCapitalCents   BigInt
+  difficulty          Difficulty
+  /// Marktpotenzial 1–5
+  marketPotential     Int
+  /// Entwicklungsaufwand in Spieltagen
+  developmentDays     Int
+  risks               Json
+  businessModels      Json
+  description         String     @db.Text
+
+  category     StartupCategory      @relation(fields: [categoryId], references: [id])
+  industry     Industry             @relation(fields: [industryId], references: [id])
+  templates    StartupTemplate[]
+  requirements StartupRequirement[]
+
+  @@map("startup_ideas")
+}
+
+model StartupTemplate {
+  id      String @id @default(cuid())
+  ideaId  String
+  name    String @db.VarChar(120)
+  /// Voreinstellungen (Rechtsform, Preis, Kostenstruktur …)
+  presets Json
+
+  idea StartupIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+
+  @@map("startup_templates")
+}
+
+model StartupRequirement {
+  id          String  @id @default(cuid())
+  ideaId      String
+  type        String  @db.VarChar(40)
+  description String  @db.VarChar(300)
+  amountCents BigInt?
+
+  idea StartupIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
+
+  @@map("startup_requirements")
+}
