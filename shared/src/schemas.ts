@@ -65,3 +65,33 @@ export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
   newPassword: registerSchema.shape.password,
 });
+
+// ---------------------------------------------------------------- Wirtschaft
+const centsField = (max: number) => z.number().int().min(0).max(max);
+
+export const foundCompanySchema = z.object({
+  name: z.string().trim().min(3, 'Der Firmenname muss mindestens 3 Zeichen haben.').max(50).regex(/^[\p{L}\p{N} &.,'+-]+$/u, 'Der Firmenname enthält unzulässige Zeichen.'),
+  legalForm: z.enum(['EINZELUNTERNEHMEN', 'UG', 'GMBH']),
+  industryId: z.string().min(1).max(40),
+  cityId: z.string().min(1).max(40),
+  capitalCents: centsField(100_000_000).default(0),
+  kleinunternehmer: z.boolean().default(false),
+});
+export type FoundCompanyInput = z.infer<typeof foundCompanySchema>;
+
+export const updateCompanySchema = z.object({
+  priceCents: centsField(1_000_000_000).optional(),
+  marketingMonthlyCents: centsField(100_000_000).optional(),
+  autoDebit: z.boolean().optional(),
+});
+
+export const transferSchema = z.object({
+  direction: z.enum(['EINLAGE', 'ENTNAHME']),
+  amountCents: z.number().int().min(100).max(1_000_000_000),
+});
+
+export const caseSubmitSchema = z.object({
+  expectedRevenueCents: centsField(10_000_000_000).optional(),
+  expectedProfitCents: z.number().int().min(-1_000_000_000).max(10_000_000_000).optional(),
+  kleinunternehmer: z.boolean().optional(),
+});

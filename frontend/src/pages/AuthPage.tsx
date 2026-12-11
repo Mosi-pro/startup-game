@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { GAME_VERSION } from '@startup-sim/shared';
 import { useAuth } from '../state/auth';
 import { useConnection } from '../state/connection';
-import { useDownloads, fmtSize } from '../state/useDownloads';
 import { Alert, Field, Wordmark } from '../components/ui';
 
 const FACTS = [
@@ -14,7 +13,6 @@ const FACTS = [
 export function AuthPage() {
   const { login, register } = useAuth();
   const { state } = useConnection();
-  const downloads = useDownloads();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [form, setForm] = useState({ login: '', email: '', username: '', password: '', password2: '', displayName: '' });
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +60,7 @@ export function AuthPage() {
         <div className="auth__form">
           <h1>{mode === 'login' ? 'Willkommen zurück' : 'Konto erstellen'}</h1>
           <p className="text-2">
-            {mode === 'login' ? 'Melde dich an, um weiterzuspielen.' : 'Ein Konto gilt für den Browser und die Windows-App.'}
+            {mode === 'login' ? 'Melde dich an, um weiterzuspielen.' : 'Mit deinem Konto spielst du in allen Welten auf diesem Server.'}
           </p>
           <form onSubmit={submit} className="form">
             {mode === 'login' ? (
@@ -107,22 +105,6 @@ export function AuthPage() {
             </button>
           </p>
 
-          {downloads && downloads.files.length > 0 && (
-            <div className="download-box">
-              <div>
-                <strong>Windows-App</strong>
-                <span className="muted small"> {downloads.version ? `Version ${downloads.version}` : ''}</span>
-                <p className="muted small">Verbindet sich beim Start automatisch mit diesem Server.</p>
-              </div>
-              <div className="download-box__links">
-                {downloads.files.map((f) => (
-                  <a key={f.file} className={`btn ${f.file.includes('Setup') ? 'btn--secondary' : 'btn--ghost'} btn--sm`} href={f.url} title={f.description}>
-                    {f.label} · {fmtSize(f.sizeBytes)}
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </main>
     </div>

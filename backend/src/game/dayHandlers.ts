@@ -60,3 +60,7 @@ registerDayHandler(
   },
   0,
 );
+
+// Phase 2: Betrieb, Bank, Behörden und Finanzamt
+import { runEconomyDay } from './economy/daily.js';
+registerDayHandler('economy', (tx, ctx) => runEconomyDay(tx, { worldId: ctx.worldId, gameStartDate: ctx.gameStartDate, gameDay: ctx.gameDay }), 50);

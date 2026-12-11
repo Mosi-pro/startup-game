@@ -183,6 +183,11 @@ model World {
   pitchEvents PitchEvent[]
   investors   Investor[]
   documents   BusinessDocument[]
+  cases       AuthorityCase[]
+  letters     Letter[]
+  taxFilings  TaxFiling[]
+  taxLiabilities TaxLiability[]
+  bankTxs     BankTransaction[]
 
   @@index([visibility, status])
   @@map("worlds")
@@ -207,6 +212,12 @@ model WorldMember {
   freelanceOrders  FreelanceOrder[]
   income           FounderIncome[]
   pitchApplications PitchApplication[]
+  cases            AuthorityCase[]
+  letters          Letter[]
+  taxFilings       TaxFiling[]
+  taxLiabilities   TaxLiability[]
+  bankTxs          BankTransaction[]
+  companies        Company[]        @relation("CompanyOwnerMember")
 
   @@unique([worldId, userId])
   @@index([userId])
@@ -292,6 +303,10 @@ model City {
   rentIndex           Int    @default(100)
   /// Lohnniveau (100 = Durchschnitt)
   wageIndex           Int    @default(100)
+  /// Gewerbesteuer-Hebesatz in Prozent
+  tradeTaxRate        Int    @default(400)
+  /// Gebühr für die Gewerbeanmeldung
+  tradeRegFeeCents    Int    @default(3000)
 
   region      Region           @relation(fields: [regionId], references: [id])
   worldStates WorldCityState[]
@@ -394,6 +409,29 @@ model Company {
   shareCapitalCents BigInt        @default(0)
   foundedGameDay    Int?
   createdById       String?
+  /// Spieler (Weltmitglied), dem das Unternehmen gehört
+  ownerMemberId     String?
+  // --- Betrieb ---
+  /// Live-Kontostand Geschäftskonto (maßgeblich; Hauptbuch wird monatlich abgestimmt)
+  bankBalanceCents  BigInt        @default(0)
+  priceCents        BigInt        @default(0)
+  marketingMonthlyCents BigInt    @default(0)
+  /// Ruf 0–1000
+  reputation        Int           @default(250)
+  operatingSinceDay Int?
+  // --- Steuern & Behörden ---
+  kleinunternehmer  Boolean       @default(false)
+  vatPeriod         VatPeriod     @default(NONE)
+  taxNumber         String?       @db.VarChar(20)
+  registerNumber    String?       @db.VarChar(30)
+  /// SEPA-Lastschrift an das Finanzamt erteilt
+  autoDebit         Boolean       @default(true)
+  expectedProfitCents BigInt      @default(0)
+  lossCarryForwardCents BigInt    @default(0)
+  tradeLossCarryForwardCents BigInt @default(0)
+  /// Festgesetzte Vorauszahlungen je Quartal (ESt bzw. KSt / GewSt)
+  prepayIncomeQuarterCents BigInt @default(0)
+  prepayTradeQuarterCents  BigInt @default(0)
   createdAt         DateTime      @default(now())
   updatedAt         DateTime      @updatedAt
 
@@ -401,6 +439,13 @@ model Company {
   industry     Industry       @relation(fields: [industryId], references: [id])
   headquarters City?          @relation(fields: [headquartersCityId], references: [id])
   createdBy    User?          @relation("CompanyCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  ownerMember  WorldMember?   @relation("CompanyOwnerMember", fields: [ownerMemberId], references: [id], onDelete: SetNull)
+  cases        AuthorityCase[]
+  letters      Letter[]
+  taxFilings   TaxFiling[]
+  taxLiabilities TaxLiability[]
+  bankTxs      BankTransaction[]
+  monthStats   CompanyMonthStat[]
   members      CompanyMember[]
   shareholders Shareholding[] @relation("ShareholdingCompany")
   heldShares   Shareholding[] @relation("ShareholdingHolderCompany")
@@ -414,6 +459,7 @@ model Company {
   investorTxs       InvestorTransaction[]
 
   @@unique([worldId, name])
+  @@index([worldId, status])
   @@map("companies")
 }
 
@@ -699,6 +745,8 @@ model FounderSavings {
   balanceCents      BigInt
   /// Private Lebenshaltungskosten pro Monat (werden monatlich abgebucht)
   monthlyLivingCostCents BigInt @default(110000)
+  /// Beitragsbemessung der freiwilligen Krankenversicherung (monatlich)
+  healthInsuranceBaseCents BigInt @default(124833)
 
   member WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
@@ -1343,4 +1391,250 @@ model StartupRequirement {
   idea StartupIdea @relation(fields: [ideaId], references: [id], onDelete: Cascade)
 
   @@map("startup_requirements")
+}
+
+
+// ============================================================================
+// 9. BETRIEB, BANK, FINANZAMT & BEHÖRDEN (Phase 2)
+// Speicherschonend: Tageswerte werden monatlich verdichtet (CompanyMonthStat),
+// Kontoumsätze nach ca. 13 Spielmonaten gelöscht.
+// ============================================================================
+
+enum VatPeriod {
+  NONE
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+enum AuthorityType {
+  GEWERBEAMT
+  FINANZAMT
+  NOTAR
+  HANDELSREGISTER
+  TRANSPARENZREGISTER
+  IHK
+  BANK
+  KRANKENKASSE
+}
+
+enum CaseStatus {
+  WAITING_PLAYER
+  PROCESSING
+  DONE
+  OVERDUE
+  CANCELLED
+}
+
+/// Behördenvorgang (z. B. Gewerbeanmeldung, Fragebogen zur steuerlichen Erfassung).
+model AuthorityCase {
+  id               String        @id @default(cuid())
+  worldId          String
+  memberId         String
+  companyId        String?
+  authority        AuthorityType
+  kind             String        @db.VarChar(40)
+  title            String        @db.VarChar(120)
+  status           CaseStatus
+  data             Json?
+  createdGameDay   Int
+  dueGameDay       Int?
+  resolveGameDay   Int?
+  completedGameDay Int?
+  remindedCount    Int           @default(0)
+
+  world   World       @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  member  WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  company Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([worldId, status, resolveGameDay])
+  @@index([worldId, status, dueGameDay])
+  @@index([memberId])
+  @@map("authority_cases")
+}
+
+enum LetterKind {
+  INFO
+  BESCHEID
+  AUFFORDERUNG
+  MAHNUNG
+  WARNUNG
+  RECHNUNG
+}
+
+/// Posteingang des Spielers (Behördenbriefe, Bescheide, Mahnungen).
+model Letter {
+  id        String         @id @default(cuid())
+  worldId   String
+  memberId  String
+  companyId String?
+  sender    String         @db.VarChar(80)
+  authority AuthorityType?
+  kind      LetterKind
+  subject   String         @db.VarChar(160)
+  body      String         @db.Text
+  gameDay   Int
+  readAt    DateTime?
+  createdAt DateTime       @default(now())
+
+  world   World       @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  member  WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  company Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, gameDay])
+  @@map("letters")
+}
+
+enum TaxType {
+  UST_VA
+  UST_JAHR
+  EST
+  KST
+  GEWST
+}
+
+enum FilingStatus {
+  OPEN
+  FILED
+  ASSESSED
+  ESTIMATED
+}
+
+/// Steuererklärung bzw. Umsatzsteuer-Voranmeldung.
+model TaxFiling {
+  id             String       @id @default(cuid())
+  worldId        String
+  memberId       String
+  companyId      String
+  taxType        TaxType
+  year           Int
+  /// Monat 1–12, Quartal 21–24, Jahr 0
+  period         Int
+  label          String       @db.VarChar(80)
+  periodStartDay Int
+  periodEndDay   Int
+  dueGameDay     Int
+  filedGameDay   Int?
+  assessGameDay  Int?
+  status         FilingStatus @default(OPEN)
+  figures        Json?
+  taxCents       BigInt       @default(0)
+  remindedCount  Int          @default(0)
+
+  world   World       @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  member  WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  liabilities TaxLiability[]
+
+  @@unique([companyId, taxType, year, period])
+  @@index([worldId, status, dueGameDay])
+  @@index([worldId, status, assessGameDay])
+  @@map("tax_filings")
+}
+
+enum Payer {
+  COMPANY
+  PRIVATE
+}
+
+enum LiabilityKind {
+  TAX
+  PREPAYMENT
+  SURCHARGE
+  LATE_FEE
+  PENALTY
+  FEE
+}
+
+enum LiabilityStatus {
+  OPEN
+  PAID
+  CANCELLED
+}
+
+/// Forderung des Finanzamts bzw. einer Behörde (Steuerkonto).
+model TaxLiability {
+  id              String          @id @default(cuid())
+  worldId         String
+  memberId        String
+  companyId       String
+  payer           Payer
+  taxType         TaxType?
+  kind            LiabilityKind
+  authority       AuthorityType   @default(FINANZAMT)
+  label           String          @db.VarChar(120)
+  amountCents     BigInt
+  paidCents       BigInt          @default(0)
+  dueGameDay      Int
+  status          LiabilityStatus @default(OPEN)
+  surchargeMonths Int             @default(0)
+  dunningLevel    Int             @default(0)
+  filingId        String?
+  /// Veranlagungsjahr (bei Steuern und Vorauszahlungen)
+  taxYear         Int?
+  createdGameDay  Int
+  paidGameDay     Int?
+
+  world   World       @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  member  WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  company Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  filing  TaxFiling?  @relation(fields: [filingId], references: [id], onDelete: SetNull)
+
+  @@index([worldId, status, dueGameDay])
+  @@index([companyId, status])
+  @@map("tax_liabilities")
+}
+
+enum BankAccountKind {
+  BUSINESS
+  PRIVATE
+}
+
+/// Kontoumsatz (Geschäfts- oder Privatkonto).
+model BankTransaction {
+  id                String          @id @default(cuid())
+  worldId           String
+  memberId          String
+  companyId         String?
+  account           BankAccountKind
+  gameDay           Int
+  amountCents       BigInt
+  balanceAfterCents BigInt
+  counterparty      String          @db.VarChar(80)
+  purpose           String          @db.VarChar(160)
+  category          String          @db.VarChar(30)
+
+  world   World       @relation(fields: [worldId], references: [id], onDelete: Cascade)
+  member  WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  company Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, account, gameDay])
+  @@index([worldId, gameDay])
+  @@map("bank_transactions")
+}
+
+/// Monatskennzahlen je Unternehmen (Grundlage für Auswertungen und Steuern).
+model CompanyMonthStat {
+  id              String @id @default(cuid())
+  companyId       String
+  year            Int
+  month           Int
+  revenueNetCents BigInt @default(0)
+  vatOutCents     BigInt @default(0)
+  cogsNetCents    BigInt @default(0)
+  vatInCents      BigInt @default(0)
+  /// Betriebliche Fixkosten netto (Konto, Versicherung, Software, Marketing, Gebühren)
+  opexNetCents    BigInt @default(0)
+  /// Nicht abzugsfähige Ausgaben (Steuern, Säumnis-/Verspätungszuschläge, Zwangsgelder)
+  nonDeductibleCents BigInt @default(0)
+  units           Int    @default(0)
+  demandUnits     Int    @default(0)
+  lostUnits       Int    @default(0)
+  endBalanceCents BigInt @default(0)
+  reputation      Int    @default(0)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, year, month])
+  @@map("company_month_stats")
 }

@@ -53,7 +53,7 @@ jobs:
       - run: npm test
 
   server-bundle:
-    name: Backend- und Frontend-Release
+    name: Spielserver-Release
     runs-on: ubuntu-latest
     needs: verify
     env:
@@ -65,13 +65,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
-      - run: npm run build
+      - run: npm run build:backend
       - name: Pakete schnüren
         shell: bash
         run: |
           mkdir -p release
           V="${RELEASE_TAG#v}"
-          tar -czf "release/startup-simulator-frontend-$V.tar.gz" -C frontend dist
           tar -czf "release/startup-simulator-backend-$V.tar.gz" \
             package.json package-lock.json shared/package.json shared/dist \
             backend/package.json backend/prisma backend/prisma.config.ts backend/dist backend/.env.example \
@@ -117,13 +116,17 @@ jobs:
             echo "Kein Zertifikat hinterlegt – Build wird unsigniert erstellt."
           fi
       - run: npm run build:windows
+      - name: ZIP für Spieler erstellen
+        shell: pwsh
+        run: Compress-Archive -Path release/STARTUP-SIMULATOR-Portable.exe -DestinationPath release/STARTUP-SIMULATOR-Windows.zip -CompressionLevel Optimal
       - name: Prüfsummen
         shell: bash
-        run: cd release && sha256sum STARTUP-SIMULATOR-Setup.exe STARTUP-SIMULATOR-Portable.exe > SHA256SUMS-windows.txt
+        run: cd release && sha256sum STARTUP-SIMULATOR-Windows.zip STARTUP-SIMULATOR-Setup.exe STARTUP-SIMULATOR-Portable.exe > SHA256SUMS-windows.txt
       - uses: actions/upload-artifact@v4
         with:
           name: windows
           path: |
+            release/STARTUP-SIMULATOR-Windows.zip
             release/STARTUP-SIMULATOR-Setup.exe
             release/STARTUP-SIMULATOR-Portable.exe
             release/SHA256SUMS-windows.txt
@@ -150,9 +153,10 @@ jobs:
             awk -v v="$V" '$0 ~ "^## \\[?"v"\\]?" {f=1; next} /^## / && f {exit} f' CHANGELOG.md || true
             echo
             echo "### Downloads"
+            echo "- **STARTUP-SIMULATOR-Windows.zip** – Spiel zum Herunterladen (entpacken, EXE starten)"
             echo "- **STARTUP-SIMULATOR-Setup.exe** – Windows-Installer (x64) mit Desktop-Verknüpfung"
             echo "- **STARTUP-SIMULATOR-Portable.exe** – Portable Windows-Version ohne Installation"
-            echo "- **startup-simulator-backend-$V.tar.gz / -frontend-$V.tar.gz** – Server-Builds"
+            echo "- **startup-simulator-backend-$V.tar.gz** – Spielserver-Build"
             echo
             echo "Server-Update: \`sudo bash /opt/startup-simulator/scripts/update.sh --ref $RELEASE_TAG\`"
             echo

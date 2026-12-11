@@ -2,14 +2,11 @@ import { NavLink, Outlet } from 'react-router-dom';
 import { GAME_VERSION } from '@startup-sim/shared';
 import { useAuth } from '../state/auth';
 import { useConnection } from '../state/connection';
-import { useDownloads } from '../state/useDownloads';
 import { Wordmark } from './ui';
 
 export function Layout() {
   const { user, logout } = useAuth();
   const { state } = useConnection();
-  const downloads = useDownloads();
-  const setup = downloads?.files.find((f) => f.file.includes('Setup'));
   const isStaff = user?.role === 'ADMIN' || user?.role === 'MODERATOR';
   return (
     <div className="shell">
@@ -34,11 +31,6 @@ export function Layout() {
           )}
         </nav>
         <div className="sidebar__foot">
-          {setup && (
-            <a className="sidebar__download" href={setup.url}>
-              Windows-App herunterladen
-            </a>
-          )}
           <div className="user-chip">
             <div className="avatar">{user?.displayName.slice(0, 1).toUpperCase()}</div>
             <div className="user-chip__text">

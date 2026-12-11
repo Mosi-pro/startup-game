@@ -66,11 +66,14 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Windows-Setup und portable EXE bauen
         run: npm run build:windows
+      - name: ZIP für Spieler erstellen
+        shell: pwsh
+        run: Compress-Archive -Path release/STARTUP-SIMULATOR-Portable.exe -DestinationPath release/STARTUP-SIMULATOR-Windows.zip -CompressionLevel Optimal
       - uses: actions/upload-artifact@v4
         with:
           name: startup-simulator-windows-${{ github.sha }}
           path: |
+            release/STARTUP-SIMULATOR-Windows.zip
             release/STARTUP-SIMULATOR-Setup.exe
-            release/STARTUP-SIMULATOR-Portable.exe
           if-no-files-found: error
           retention-days: 14

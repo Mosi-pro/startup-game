@@ -8,26 +8,24 @@ const envSchema = z.object({
   HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().default(3100),
   DATABASE_URL: z.string().min(10, 'DATABASE_URL fehlt'),
-  DATABASE_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(100).default(10),
+  DATABASE_CONNECTION_LIMIT: z.coerce.number().int().min(1).max(100).default(4),
   JWT_ACCESS_SECRET: z.string().min(32, 'JWT_ACCESS_SECRET muss mindestens 32 Zeichen lang sein'),
   ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().default(900),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().default(30),
   /** Kommagetrennte Liste erlaubter Web-Origins (z. B. https://spiel.example.de). */
-  CORS_ORIGINS: z.string().default('http://localhost:5173'),
+  CORS_ORIGINS: z.string().default(''),
   /** Echtzeit-Takt des Spielzeit-Systems in ms. */
   CLOCK_TICK_MS: z.coerce.number().int().min(100).default(1000),
   /** Wie oft der Uhrzeitfortschritt ohne Tageswechsel gespeichert wird. */
-  CLOCK_PERSIST_MS: z.coerce.number().int().min(1000).default(15000),
+  CLOCK_PERSIST_MS: z.coerce.number().int().min(1000).default(30000),
   /** Maximal nachgeholte Spieltage pro Welt nach einem Serverausfall. */
   CLOCK_MAX_CATCHUP_DAYS: z.coerce.number().int().min(0).default(30),
   CLOCK_ENABLED: z
     .string()
     .default('true')
     .transform((v) => v !== 'false'),
-  /** Optional: Frontend-Build direkt vom Backend ausliefern (sonst Nginx). */
-  SERVE_FRONTEND_DIR: z.string().optional(),
-  /** Ordner mit den bereitgestellten Windows-Clients (Setup/Portable). */
-  DOWNLOADS_DIR: z.string().default('../downloads'),
+  /** Maximal gespeicherte Ereignisse je Welt (ältere werden monatlich gelöscht – schont Speicherplatz). */
+  WORLD_EVENT_RETENTION: z.coerce.number().int().min(100).default(1000),
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
   MAX_OWNED_WORLDS_PER_USER: z.coerce.number().int().min(1).default(5),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),

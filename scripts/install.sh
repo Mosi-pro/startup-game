@@ -14,7 +14,7 @@
 #   --user NAME         Systembenutzer     (APP_USER,  Standard: startupsim)
 #   --port PORT         Interner App-Port  (APP_PORT,  Standard: 3100)
 #   --yes               Rückfragen mit "Ja" beantworten (nicht interaktiv;
-#                       Datenbankwerte dann per DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD, PUBLIC_URL)
+#                       Datenbankwerte dann per DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD)
 #
 # Grundsätze:
 #   * Bestehende Konfigurationen (.env, systemd-Unit, Nginx/CloudPanel-Vhosts)
@@ -149,8 +149,9 @@ ok "Version: $(runuser -u "$APP_USER" -- git -C "$APP_DIR" describe --tags --alw
 # ---------- 6. Dependencies -----------------------------------------------------
 step "6/15 Abhängigkeiten installieren (npm ci)"
 cd "$APP_DIR"
-# Desktop-Abhängigkeiten (Electron) werden auf dem Server nicht benötigt.
-as_app env ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund
+# Nur Spielserver-Pakete (Backend + gemeinsame Spiellogik). Oberfläche und Electron
+# werden auf dem Server nicht benötigt – spart ca. 400 MB Speicherplatz.
+as_app env ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund -w shared -w backend
 ok "npm-Pakete installiert"
 
 # ---------- 7. Umgebungsvariablen ------------------------------------------------
@@ -167,7 +168,6 @@ else
   ask DB_USER "Datenbankbenutzer" "startup_sim"
   ask DB_PASSWORD "Datenbankpasswort" "" secret
   [[ -n "$DB_PASSWORD" ]] || fail "Ein Datenbankpasswort ist erforderlich."
-  ask PUBLIC_URL "Öffentliche Adresse des Spiels" "http://${SERVER_IP}"
   ENC_PW=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_PASSWORD")
   ENC_USER=$(node -e 'process.stdout.write(encodeURIComponent(process.argv[1]))' "$DB_USER")
   JWT_SECRET=$(openssl rand -hex 48)
@@ -178,11 +178,10 @@ NODE_ENV=production
 HOST=127.0.0.1
 PORT=${APP_PORT}
 DATABASE_URL="mysql://${ENC_USER}:${ENC_PW}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
-DATABASE_CONNECTION_LIMIT=10
+DATABASE_CONNECTION_LIMIT=4
 JWT_ACCESS_SECRET="${JWT_SECRET}"
-CORS_ORIGINS="${PUBLIC_URL}"
-SERVE_FRONTEND_DIR=../frontend/dist
 TRUST_PROXY=1
+WORLD_EVENT_RETENTION=1000
 CLOCK_MAX_CATCHUP_DAYS=30
 LOG_LEVEL=info
 EOF
@@ -204,11 +203,10 @@ as_app npx prisma migrate deploy
 as_app npm run db:seed:prod
 ok "Schema aktuell, Stammdaten geladen"
 
-# ---------- 10./11. Frontend & Backend bauen --------------------------------------
-step "10/15 Frontend bauen"
-cd "$APP_DIR"
-as_app npm run build:frontend
-ok "frontend/dist erstellt"
+# ---------- 10./11. Aufräumen & Build prüfen ----------------------------------------
+step "10/15 Speicherplatz sparen (npm-Cache leeren)"
+as_app npm cache clean --force >/dev/null 2>&1 || true
+ok "npm-Cache geleert"
 step "11/15 Backend-Build prüfen"
 [[ -f "$APP_DIR/backend/dist/src/server.js" ]] || fail "Backend-Build fehlt."
 ok "backend/dist bereit"
@@ -229,7 +227,10 @@ User=${APP_USER}
 Group=${APP_USER}
 WorkingDirectory=${APP_DIR}/backend
 Environment=NODE_ENV=production
-ExecStart=$(command -v node) dist/src/server.js
+# Server mit 3 GB RAM: Node begrenzt, MySQL/CloudPanel behalten genug Luft.
+ExecStart=$(command -v node) --max-old-space-size=320 dist/src/server.js
+MemoryHigh=450M
+MemoryMax=600M
 Restart=always
 RestartSec=5
 KillSignal=SIGTERM
@@ -294,14 +295,20 @@ else
   warn "Übersprungen. Vorlage: $APP_DIR/docs/nginx/startup-simulator-ip.conf"
 fi
 
-# ---------- 15. Windows-Client bereitstellen --------------------------------------------
-step "15/15 Windows-Client auf dem Server bereitstellen"
-if bash "$APP_DIR/scripts/fetch-client.sh" --dir "$APP_DIR"; then
-  ok "Download unter http://${SERVER_IP}/ (Startseite → Windows-App)"
+# ---------- 15. Logs begrenzen ------------------------------------------------------------
+step "15/15 Protokollgröße begrenzen (journald)"
+JOURNAL_CONF="/etc/systemd/journald.conf.d/startup-simulator.conf"
+if [[ -e "$JOURNAL_CONF" ]]; then
+  ok "$JOURNAL_CONF existiert bereits"
+elif grep -qsE '^\s*SystemMaxUse=' /etc/systemd/journald.conf /etc/systemd/journald.conf.d/*.conf; then
+  ok "journald hat bereits eine Größenbegrenzung – unverändert"
+elif confirm "Systemprotokolle (journald) auf 300 MB begrenzen?" y; then
+  mkdir -p /etc/systemd/journald.conf.d
+  printf '[Journal]\nSystemMaxUse=300M\n' > "$JOURNAL_CONF"
+  systemctl restart systemd-journald || true
+  ok "journald auf 300 MB begrenzt"
 else
-  warn "Noch kein Client bereitgestellt. Später nachholen mit:"
-  warn "  sudo bash $APP_DIR/scripts/fetch-client.sh                      (aus GitHub-Release)"
-  warn "  sudo bash $APP_DIR/scripts/fetch-client.sh --from-dir <ordner>  (lokal gebaute EXE)"
+  warn "Übersprungen"
 fi
 
 # ---------- Abschluss ------------------------------------------------------------------
@@ -318,8 +325,8 @@ cat <<EOF
 
 ${C_BOLD}${C_GREEN}Installation abgeschlossen.${C_RESET}
 
-  Spiel im Browser:  http://${SERVER_IP}/ ${NGINX_HINT}
-  Windows-App:       auf der Startseite herunterladen – verbindet sich automatisch mit ${SERVER_IP}
+  Spielserver:  http://${SERVER_IP}/ ${NGINX_HINT}
+  Spieler starten die Windows-App – sie verbindet sich automatisch mit ${SERVER_IP}.
 
   Dienst:   systemctl status ${SERVICE_NAME}
   Logs:     journalctl -u ${SERVICE_NAME} -f

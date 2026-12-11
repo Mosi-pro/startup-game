@@ -25,7 +25,7 @@ REF=""
 SKIP_BACKUP=0
 ROLLBACK=0
 ASSUME_YES="${ASSUME_YES:-0}"
-KEEP_BACKUPS="${KEEP_BACKUPS:-14}"
+KEEP_BACKUPS="${KEEP_BACKUPS:-7}"
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -85,14 +85,15 @@ health() {
 
 rebuild_and_restart() {
   step "Abhängigkeiten installieren"
-  ( cd "$APP_DIR" && as_app env ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund )
+  ( cd "$APP_DIR" && as_app env ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci --no-audit --no-fund -w shared -w backend )
   step "Datenbankmigrationen prüfen und ausführen"
   ( cd "$APP_DIR/backend" && as_app npx prisma generate >/dev/null )
   ( cd "$APP_DIR/backend" && as_app npx prisma migrate status ) || warn "Ausstehende Migrationen gefunden – werden jetzt angewendet."
   ( cd "$APP_DIR/backend" && as_app npx prisma migrate deploy )
   ok "Migrationen angewendet"
-  step "Frontend und Backend bauen"
-  ( cd "$APP_DIR" && as_app npm run build )
+  step "Spielserver bauen"
+  ( cd "$APP_DIR" && as_app npm run build:backend )
+  ( cd "$APP_DIR" && as_app npm cache clean --force >/dev/null 2>&1 ) || true
   ( cd "$APP_DIR/backend" && as_app npm run db:seed:prod )
   ok "Build abgeschlossen"
   step "Dienst neu starten"
@@ -185,12 +186,6 @@ git_app log --oneline "$CURRENT..$NEW" | head -20 | sed 's/^/    /'
 
 # ---------- 4.–9. Installation, Migration, Build, Neustart, Healthcheck -----------------------
 rebuild_and_restart
-
-# ---------- Windows-Client aktualisieren (nicht kritisch) ---------------------------------
-step "Windows-Client auf dem Server aktualisieren"
-FETCH_ARGS=(--dir "$APP_DIR")
-if git_app describe --tags --exact-match >/dev/null 2>&1; then FETCH_ARGS+=(--tag "$(git_app describe --tags --exact-match)"); fi
-bash "$APP_DIR/scripts/fetch-client.sh" "${FETCH_ARGS[@]}" || warn "Client-Downloads nicht aktualisiert (der Spielserver läuft trotzdem)."
 
 echo
 echo "${C_BOLD}${C_GREEN}Update erfolgreich: $(git_app describe --tags --always)${C_RESET}"

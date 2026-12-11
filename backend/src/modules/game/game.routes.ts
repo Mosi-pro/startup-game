@@ -1,0 +1,68 @@
+import { Router } from 'express';
+import { caseSubmitSchema, foundCompanySchema, transferSchema, updateCompanySchema } from '@startup-sim/shared';
+import { parseBody } from '../../http/errors.js';
+import { requireAuth } from '../auth/middleware.js';
+import { audit } from '../../audit.js';
+import * as svc from './game.service.js';
+
+/** Spielaktionen eines Spielers innerhalb einer Welt: /api/worlds/:id/game/... */
+export const gameRouter = Router({ mergeParams: true });
+gameRouter.use(requireAuth);
+
+type P = { id: string };
+const uid = (req: { auth?: { userId: string } }) => req.auth!.userId;
+
+gameRouter.get('/catalog', async (_req, res) => {
+  res.set('Cache-Control', 'private, max-age=3600').json(await svc.getCatalog());
+});
+gameRouter.get<P>('/state', async (req, res) => {
+  res.json(await svc.getState(req.params.id, uid(req)));
+});
+gameRouter.post<P>('/company', async (req, res) => {
+  const input = parseBody(foundCompanySchema, req.body);
+  const company = await svc.found(req.params.id, uid(req), input);
+  await audit('company.found', { userId: uid(req), worldId: req.params.id, ip: req.ip, details: { companyId: company.id, name: company.name, legalForm: company.legalForm } });
+  res.status(201).json({ company });
+});
+gameRouter.patch<P>('/company', async (req, res) => {
+  res.json({ company: await svc.updateCompany(req.params.id, uid(req), parseBody(updateCompanySchema, req.body)) });
+});
+gameRouter.get<P>('/bank', async (req, res) => {
+  res.json({ transactions: await svc.bank(req.params.id, uid(req), req.query.account === 'PRIVATE' ? 'PRIVATE' : 'BUSINESS') });
+});
+gameRouter.post<P>('/bank/transfer', async (req, res) => {
+  const { direction, amountCents } = parseBody(transferSchema, req.body);
+  res.json({ message: await svc.transfer(req.params.id, uid(req), direction, amountCents) });
+});
+gameRouter.get<P>('/letters', async (req, res) => {
+  res.json({ letters: await svc.letters(req.params.id, uid(req)) });
+});
+gameRouter.post<P & { lid: string }>('/letters/:lid/read', async (req, res) => {
+  await svc.markRead(req.params.id, uid(req), req.params.lid);
+  res.json({ ok: true });
+});
+gameRouter.post<P>('/letters/read-all', async (req, res) => {
+  await svc.markRead(req.params.id, uid(req));
+  res.json({ ok: true });
+});
+gameRouter.get<P>('/cases', async (req, res) => {
+  res.json({ cases: await svc.listCases(req.params.id, uid(req)) });
+});
+gameRouter.post<P & { cid: string }>('/cases/:cid/submit', async (req, res) => {
+  res.json({ message: await svc.submitCaseFor(req.params.id, uid(req), req.params.cid, parseBody(caseSubmitSchema, req.body)) });
+});
+gameRouter.get<P>('/tax', async (req, res) => {
+  res.json(await svc.taxOverview(req.params.id, uid(req)));
+});
+gameRouter.get<P & { fid: string }>('/tax/filings/:fid/preview', async (req, res) => {
+  res.json(await svc.previewFiling(req.params.id, uid(req), req.params.fid));
+});
+gameRouter.post<P & { fid: string }>('/tax/filings/:fid/submit', async (req, res) => {
+  res.json(await svc.submitFilingFor(req.params.id, uid(req), req.params.fid));
+});
+gameRouter.post<P & { lid: string }>('/tax/liabilities/:lid/pay', async (req, res) => {
+  res.json({ message: await svc.payLiabilityFor(req.params.id, uid(req), req.params.lid) });
+});
+gameRouter.get<P>('/stats', async (req, res) => {
+  res.json({ months: await svc.monthStats(req.params.id, uid(req)) });
+});

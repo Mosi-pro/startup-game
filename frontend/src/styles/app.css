@@ -105,8 +105,6 @@ textarea { resize: vertical; }
 .sidebar { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 14px; gap: 22px; }
 .sidebar > .wordmark { padding: 0 8px; }
 .sidebar__foot { margin-top: auto; display: flex; flex-direction: column; gap: 12px; }
-.sidebar__download { font-size: 13px; font-weight: 550; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); color: var(--text); background: var(--surface-2); }
-.sidebar__download:hover { border-color: var(--line-strong); text-decoration: none; }
 .main { overflow: auto; }
 
 .wordmark { display: flex; align-items: center; gap: 10px; }
@@ -227,9 +225,6 @@ textarea { resize: vertical; }
 .auth__form h1 { font-size: 26px; }
 .auth__form > .text-2 { margin-bottom: 24px; }
 .switch { margin-top: 18px; text-align: center; color: var(--text-2); }
-.download-box { margin-top: 32px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); display: flex; flex-direction: column; gap: 10px; }
-.download-box p { margin: 2px 0 0; }
-.download-box__links { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* ---------- Status-Bildschirme ---------- */
 .status-screen { min-height: 100%; display: grid; place-items: center; padding: 24px; background: var(--bg); }
