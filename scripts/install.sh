@@ -462,6 +462,10 @@ echo
 ADMIN_INFO=""
 if confirm "Jetzt ein Administratorkonto anlegen?" y; then
   ask ADMIN_EMAIL "Admin-E-Mail" "admin@startup-simulator.local"
+  until [[ "$ADMIN_EMAIL" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; do
+    warn "Keine gültige E-Mail-Adresse (Beispiel: name@beispiel.de)."
+    unset ADMIN_EMAIL; ask ADMIN_EMAIL "Admin-E-Mail" "admin@startup-simulator.local"
+  done
   ask ADMIN_NAME "Admin-Benutzername" "admin"
   if ADMIN_OUT=$(cd "$APP_DIR/backend" && as_app npm run --silent admin:create -- "$ADMIN_EMAIL" "$ADMIN_NAME" 2>&1); then
     echo "$ADMIN_OUT"
