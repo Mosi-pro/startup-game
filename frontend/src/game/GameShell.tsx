@@ -5,6 +5,7 @@ import { GameProvider, useGame, type LoadResult } from './GameContext';
 import { Money } from './widgets';
 import { Logo, Spinner, Alert } from '../components/ui';
 import { useAuth } from '../state/auth';
+import { useConnection } from '../state/connection';
 import { Cockpit } from './pages/Cockpit';
 import { Founding } from './pages/Founding';
 import { Operations } from './pages/Operations';
@@ -46,6 +47,7 @@ function NavItem({ to, label, badge, end }: { to: string; label: string; badge?:
 
 function Shell() {
   const g = useGame();
+  const offline = useConnection().mode === 'local';
   const { user } = useAuth();
   const c = g.state.company;
   const base = `/welten/${g.worldId}`;
@@ -91,7 +93,7 @@ function Shell() {
             <div className="grow">
               <div className="gside__user-name">{user?.displayName}</div>
               <div className="gside__sub">
-                <span className={`dot ${g.connected ? 'dot--ok' : 'dot--danger'}`} /> {g.connected ? 'Verbunden' : 'Verbindung wird aufgebaut'}
+                <span className={`dot ${g.connected ? 'dot--ok' : 'dot--danger'}`} /> {g.connected ? (offline ? 'Offline-Modus' : 'Online · verbunden') : 'Verbindung wird aufgebaut'}
               </div>
             </div>
           </div>

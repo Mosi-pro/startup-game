@@ -5,9 +5,9 @@
   "type": "module",
   "main": "dist/src/server.js",
   "scripts": {
-    "prisma:generate": "prisma generate",
-    "build": "prisma generate && tsc -p tsconfig.build.json",
-    "typecheck": "prisma generate && tsc -p tsconfig.json --noEmit",
+    "prisma:generate": "node scripts/sqlite-schema.mjs && prisma generate && prisma generate --schema prisma/sqlite/schema.prisma",
+    "build": "npm run prisma:generate && tsc -p tsconfig.build.json",
+    "typecheck": "npm run prisma:generate && tsc -p tsconfig.json --noEmit",
     "dev": "tsx watch src/server.ts",
     "start": "node dist/src/server.js",
     "db:migrate": "prisma migrate dev",
@@ -17,12 +17,15 @@
     "db:seed:prod": "node dist/prisma/seed.js",
     "admin:create": "node dist/scripts/createAdmin.js",
     "test": "vitest run",
-    "db:check": "node dist/scripts/dbCheck.js"
+    "db:check": "node dist/scripts/dbCheck.js",
+    "db:sqlite:diff": "node scripts/sqlite-schema.mjs && prisma migrate diff --from-migrations prisma/sqlite/migrations --to-schema prisma/sqlite/schema.prisma --script"
   },
   "dependencies": {
     "@prisma/adapter-mariadb": "7.10.1",
     "@prisma/client": "7.10.1",
+    "@prisma/driver-adapter-utils": "7.10.1",
     "@startup-sim/shared": "0.1.0",
+    "@startup-sim/sqlite-adapter": "file:./vendor/sqlite-adapter",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
     "dotenv": "^17.2.0",

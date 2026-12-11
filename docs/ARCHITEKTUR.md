@@ -41,6 +41,7 @@ Stand: Phase 1 + Wirtschaftskern
 
 ### Grundsätze
 
+0. **Offline-Modus.** Die EXE enthält denselben Servercode als Bündel und startet ihn bei Bedarf lokal (Electron-`utilityProcess`, `127.0.0.1`, SQLite über `node:sqlite`). Damit ist das Spiel ohne Server und ohne Internet spielbar; online gelten unverändert die folgenden Punkte.
 1. **Das Spiel läuft auf dem PC.** Electron lädt den Frontend-Build über ein eigenes Protokoll (`app://startup-simulator`). Die Serveradresse `http://62.83.118.174` ist fest eingebaut (`desktop/src/serverConfig.ts`). Verteilt wird die EXE als ZIP über GitHub-Releases; der Server liefert weder Weboberfläche noch Downloads aus.
 2. **Schlanker, verbindlicher Server.** Geld, Spielzeit und Fristen werden serverseitig festgelegt (Anti-Cheat, gemeinsamer Markt). Der Server rechnet dafür nur den Tagesabschluss – höchstens zwei Kontobuchungen und eine Monatsstatistik je Firma und Tag.
 3. **Hauptlast beim Spieler.** Alles, was nur angezeigt oder durchgespielt wird (Marktpotenzial, Preis-Szenarien, BWA, Steuervorschau), rechnet der PC mit denselben deterministischen Funktionen aus `shared/src/economy`. Der Server liefert dafür nur Rohdaten (Monatswerte, Katalog).

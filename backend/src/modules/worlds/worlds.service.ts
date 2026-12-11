@@ -182,10 +182,17 @@ export async function joinWorld(auth: AuthContext, worldId: string, inviteCode?:
     if (world.visibility === 'PRIVATE') {
       if (!inviteCode) throw forbidden('Für diese private Welt wird ein Einladungscode benötigt.');
       // Atomare Einlösung: nur gültige, nicht erschöpfte Codes werden hochgezählt.
-      const used = await tx.$executeRaw`
-        UPDATE world_invites SET uses = uses + 1
-        WHERE code = ${inviteCode.toUpperCase()} AND worldId = ${worldId}
-          AND revokedAt IS NULL AND expiresAt > NOW(3) AND uses < maxUses`;
+      // Bedingtes Update (MySQL und SQLite): zählt nur hoch, solange uses < maxUses gilt.
+      const { count: used } = await tx.worldInvite.updateMany({
+        where: {
+          code: inviteCode.toUpperCase(),
+          worldId,
+          revokedAt: null,
+          expiresAt: { gt: new Date() },
+          uses: { lt: tx.worldInvite.fields.maxUses },
+        },
+        data: { uses: { increment: 1 } },
+      });
       if (used !== 1) throw forbidden('Der Einladungscode ist ungültig oder abgelaufen.');
     }
     await tx.worldMember.create({ data: { worldId, userId: auth.userId, role: 'PLAYER' } });

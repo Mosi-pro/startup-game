@@ -1,4 +1,5 @@
 import bcrypt from 'bcryptjs';
+import crypto from 'node:crypto';
 import type { AuthResponse, LoginInput, RegisterInput, UserDto } from '@startup-sim/shared';
 import { prisma } from '../../db.js';
 import { config } from '../../config.js';
@@ -85,6 +86,21 @@ export async function login(input: LoginInput, meta: Omit<SessionMeta, 'clientTy
   if (user.status === 'BANNED') throw new AppError(403, 'BANNED', 'Dieses Konto wurde gesperrt.');
   const updated = await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
   return issueSession(updated, { ...meta, clientType: input.clientType });
+}
+
+/** Offline-Modus: lokalen Spieler anlegen (einmalig) und eine Sitzung ausstellen. */
+export async function localLogin(meta: SessionMeta): Promise<AuthResponse> {
+  const username = 'spieler';
+  let user = await prisma.user.findUnique({ where: { username } });
+  if (!user) {
+    // Zufälliges, nie verwendetes Passwort – der lokale Spieler meldet sich automatisch an.
+    const passwordHash = await hashPassword(crypto.randomBytes(24).toString('base64url'));
+    user = await prisma.user.create({
+      data: { email: 'spieler@offline.local', username, displayName: config.LOCAL_PLAYER_NAME.slice(0, 40) || 'Gründer', passwordHash },
+    });
+  }
+  user = await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+  return issueSession(user, meta);
 }
 
 export async function createSessionForNewUser(user: User, meta: SessionMeta) {

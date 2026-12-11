@@ -11,6 +11,7 @@
 - Windows-Client wird als `STARTUP-SIMULATOR-Windows.zip` im GitHub-Release verteilt
 
 ### Neu
+- **Offline-Modus**: Die EXE ist ohne Server spielbar. Moduswahl beim Start (Offline/Online, jederzeit wechselbar), mitgelieferter Spielserver mit SQLite-Spielstand auf dem PC, automatische Anmeldung, Spielzeit pausiert bei geschlossenem Spiel; CI testet zusätzlich gegen SQLite
 - Wirtschaftskern: Gründung als e. K., UG oder GmbH mit Gewerbeamt, Notar, Handelsregister, Transparenzregister, IHK und Fragebogen zur steuerlichen Erfassung
 - Geschäfts- und Privatkonto mit Kontoauszug, Einlage/Entnahme, Dispozinsen, Lebenshaltung und Krankenversicherung
 - Tägliches Geschäft in 30 Branchen und 20 Städten (Preis, Marketing, Ruf, Kapazität, Wettbewerb)

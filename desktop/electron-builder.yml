@@ -11,6 +11,7 @@ files:
   - dist/**/*
   - renderer/**/*
   - splash.html
+  - local-server/**/*
   - build-resources/icon.png
   - package.json
   - "!**/*.map"
@@ -19,6 +20,10 @@ extraMetadata:
 npmRebuild: false
 nodeGypRebuild: false
 asar: true
+# Offline-Server (Node-Bündel + SQLite-Migrationen) liegt entpackt neben app.asar,
+# damit der Electron-Hilfsprozess ihn direkt laden kann.
+asarUnpack:
+  - local-server/**/*
 forceCodeSigning: false
 win:
   icon: build-resources/icon.ico

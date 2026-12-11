@@ -6,7 +6,8 @@ import { Wordmark } from './ui';
 
 export function Layout() {
   const { user, logout } = useAuth();
-  const { state } = useConnection();
+  const { state, mode, chooseMode } = useConnection();
+  const local = mode === 'local';
   const isStaff = user?.role === 'ADMIN' || user?.role === 'MODERATOR';
   return (
     <div className="shell">
@@ -37,12 +38,26 @@ export function Layout() {
               <div className="user-chip__name">{user?.displayName}</div>
               <div className="user-chip__sub">@{user?.username}</div>
             </div>
-            <button className="btn btn--ghost btn--sm" onClick={() => void logout()} title="Abmelden">
-              Abmelden
-            </button>
+            {local ? (
+              <button className="btn btn--ghost btn--sm" onClick={chooseMode} title="Zwischen Offline- und Online-Spiel wechseln">
+                Modus
+              </button>
+            ) : (
+              <button className="btn btn--ghost btn--sm" onClick={() => void logout()} title="Abmelden">
+                Abmelden
+              </button>
+            )}
           </div>
           <div className="meta-line left">
-            <span className={`dot ${state.phase === 'ready' ? 'dot--ok' : 'dot--danger'}`} /> {state.phase === 'ready' ? 'Verbunden' : 'Getrennt'} · v{GAME_VERSION}
+            <span className={`dot ${state.phase === 'ready' ? 'dot--ok' : 'dot--danger'}`} /> {local ? 'Offline-Modus' : state.phase === 'ready' ? 'Online · verbunden' : 'Getrennt'} · v{GAME_VERSION}
+            {mode && !local && (
+              <>
+                {' · '}
+                <button className="link-btn" onClick={chooseMode}>
+                  Modus
+                </button>
+              </>
+            )}
           </div>
         </div>
       </aside>

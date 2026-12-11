@@ -1,0 +1,12 @@
+{
+  "name": "@startup-sim/sqlite-adapter",
+  "version": "7.10.1",
+  "description": "Prisma-Treiberadapter für SQLite auf Basis des eingebauten node:sqlite (Offline-Modus des Desktop-Clients). Abgeleitet von @prisma/adapter-better-sqlite3.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs",
+  "types": "index.d.ts",
+  "exports": { ".": { "types": "./index.d.ts", "default": "./index.mjs" } },
+  "peerDependencies": { "@prisma/driver-adapter-utils": "7.10.1" }
+}

@@ -7,6 +7,9 @@ export interface ConnectionTestResult {
   latencyMs?: number;
 }
 
+/** online = offizieller Spielserver (Multiplayer), local = Offline-Server auf diesem PC. */
+export type GameMode = 'online' | 'local';
+
 /** Vom Electron-Preload bereitgestellte, eng begrenzte Schnittstelle. */
 export interface DesktopBridge {
   isDesktop: true;
@@ -14,6 +17,9 @@ export interface DesktopBridge {
   /** Fest eingebaute Adresse des offiziellen Spielservers. */
   getServerUrl(): Promise<string>;
   testConnection(): Promise<ConnectionTestResult>;
+  /** Gewählter Spielmodus (null = noch nicht gewählt). */
+  getMode(): Promise<{ mode: GameMode | null; offlineDir: string }>;
+  setMode(mode: GameMode): Promise<{ ok: boolean; error?: string }>;
   secureGet(key: string): Promise<string | null>;
   secureSet(key: string, value: string | null): Promise<void>;
   openExternal(url: string): Promise<void>;

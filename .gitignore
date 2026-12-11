@@ -13,3 +13,5 @@ coverage/
 backups/
 .update-state/
 downloads/
+backend/prisma/sqlite/schema.prisma
+desktop/local-server/

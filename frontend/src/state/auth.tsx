@@ -3,6 +3,7 @@ import type { AuthResponse, UserDto } from '@startup-sim/shared';
 import { api, applyAuth, onAuthChange, refreshSession } from '../api/client';
 import { closeSocket } from '../api/socket';
 import { isDesktop } from '../platform';
+import { useConnection } from './connection';
 
 interface AuthCtx {
   user: UserDto | null;
@@ -17,18 +18,28 @@ const Ctx = createContext<AuthCtx | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserDto | null>(null);
   const [initializing, setInitializing] = useState(true);
+  const { mode } = useConnection();
 
   useEffect(() => {
     const off = onAuthChange((a) => {
       setUser(a?.user ?? null);
       if (!a) closeSocket();
     });
-    // Automatische Anmeldung mit gespeicherter Sitzung
-    void refreshSession().finally(() => setInitializing(false));
+    // Automatische Anmeldung mit gespeicherter Sitzung; offline zusätzlich ohne Passwort als lokaler Spieler.
+    void (async () => {
+      const ok = await refreshSession();
+      if (!ok && mode === 'local') {
+        try {
+          await applyAuth(await api<AuthResponse>('POST', '/auth/local'));
+        } catch {
+          /* Anmeldeseite anzeigen */
+        }
+      }
+    })().finally(() => setInitializing(false));
     return () => {
       off();
     };
-  }, []);
+  }, [mode]);
 
   const login = useCallback(async (login: string, password: string) => {
     const res = await api<AuthResponse>('POST', '/auth/login', { login, password, clientType: isDesktop ? 'DESKTOP' : 'WEB' });

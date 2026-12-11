@@ -2,6 +2,7 @@ import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ConnectionProvider, useConnection } from './state/connection';
 import { AuthProvider, useAuth } from './state/auth';
 import { OfflinePage } from './pages/OfflinePage';
+import { ModePage } from './pages/ModePage';
 import { AuthPage } from './pages/AuthPage';
 import { Layout } from './components/Layout';
 import { LobbyPage } from './pages/LobbyPage';
@@ -34,8 +35,9 @@ function Authed() {
 
 function Gate() {
   const { state } = useConnection();
-  if (state.phase === 'checking') return <div className="status-screen"><Spinner label="Verbinde mit dem Spielserver …" /></div>;
-  if (state.phase === 'offline') return <OfflinePage message={state.message} serverUrl={state.serverUrl} versionMismatch={state.versionMismatch} />;
+  if (state.phase === 'choose') return <ModePage />;
+  if (state.phase === 'checking') return <div className="status-screen"><Spinner label="Spiel wird geladen …" /></div>;
+  if (state.phase === 'offline') return <OfflinePage message={state.message} serverUrl={state.serverUrl} versionMismatch={state.versionMismatch} mode={state.mode} />;
   return (
     <AuthProvider>
       <Authed />

@@ -4,7 +4,7 @@ import { changePasswordSchema, loginSchema, refreshSchema, registerSchema } from
 import { parseBody } from '../../http/errors.js';
 import { prisma } from '../../db.js';
 import { audit } from '../../audit.js';
-import { changePassword, createSessionForNewUser, login, refresh, registerUser, revokeSession, toUserDto } from './auth.service.js';
+import { changePassword, createSessionForNewUser, localLogin, login, refresh, registerUser, revokeSession, toUserDto } from './auth.service.js';
 import { requireAuth } from './middleware.js';
 import { config } from '../../config.js';
 
@@ -35,6 +35,18 @@ authRouter.post('/login', authLimiter, async (req, res) => {
   const result = await login(input, { userAgent: req.get('user-agent'), ip: req.ip });
   await audit('auth.login', { userId: result.user.id, ip: req.ip, details: { clientType: input.clientType } });
   res.json(result);
+});
+
+/**
+ * Offline-Modus: automatische Anmeldung des lokalen Spielers (ohne Passwort).
+ * Nur verfügbar, wenn der Server als lokaler Einzelspieler-Server auf 127.0.0.1 läuft.
+ */
+authRouter.post('/local', async (req, res) => {
+  if (!config.LOCAL_MODE || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')) {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Nicht verfügbar.' } });
+    return;
+  }
+  res.json(await localLogin({ clientType: 'DESKTOP', userAgent: req.get('user-agent'), ip: req.ip }));
 });
 
 authRouter.post('/refresh', authLimiter, async (req, res) => {

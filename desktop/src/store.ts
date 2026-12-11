@@ -1,14 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, safeStorage } from 'electron';
-import { serverUrl } from './serverConfig';
+import { getMode, onlineServerUrl } from './serverConfig';
 
 /**
- * Lokale Client-Einstellungen. Es werden KEINE Spielstände lokal gespeichert –
- * nur die Fensterposition und (verschlüsselt) das Sitzungs-Token.
+ * Lokale Client-Einstellungen: Fensterposition, gewählter Spielmodus und (verschlüsselt)
+ * Sitzungs-Token. Der Offline-Spielstand liegt separat unter offline/spielstand.db.
  */
 interface LocalConfig {
   bounds?: { width: number; height: number; x?: number; y?: number; maximized?: boolean };
+  mode?: 'online' | 'local';
 }
 
 const configFile = () => path.join(app.getPath('userData'), 'config.json');
@@ -40,10 +41,10 @@ export function saveConfig(patch: Partial<LocalConfig>) {
 // --- Verschlüsselte Ablage (Windows: DPAPI über safeStorage) ---
 const memorySecrets = new Map<string, string>();
 
-export function secureGet(key: string): string | null {
-  if (!safeStorage.isEncryptionAvailable()) return memorySecrets.get(key) ?? null;
+export function secureGet(key: string, scope = serverScope()): string | null {
+  if (!safeStorage.isEncryptionAvailable()) return memorySecrets.get(`${scope}:${key}`) ?? null;
   const data = readJson<Record<string, string>>(secureFile(), {});
-  const enc = data[`${serverScope()}:${key}`];
+  const enc = data[`${scope}:${key}`];
   if (!enc) return null;
   try {
     return safeStorage.decryptString(Buffer.from(enc, 'base64'));
@@ -52,21 +53,21 @@ export function secureGet(key: string): string | null {
   }
 }
 
-export function secureSet(key: string, value: string | null) {
+export function secureSet(key: string, value: string | null, scope = serverScope()) {
   if (!safeStorage.isEncryptionAvailable()) {
     // Ohne Betriebssystem-Verschlüsselung nur im Arbeitsspeicher halten.
-    if (value === null) memorySecrets.delete(key);
-    else memorySecrets.set(key, value);
+    if (value === null) memorySecrets.delete(`${scope}:${key}`);
+    else memorySecrets.set(`${scope}:${key}`, value);
     return;
   }
   const data = readJson<Record<string, string>>(secureFile(), {});
-  const k = `${serverScope()}:${key}`;
+  const k = `${scope}:${key}`;
   if (value === null) delete data[k];
   else data[k] = safeStorage.encryptString(value).toString('base64');
   writeJson(secureFile(), data);
 }
 
-/** Sitzungen sind pro Server getrennt gespeichert. */
+/** Sitzungen sind pro Server getrennt gespeichert (Offline-Modus: fester Bereich, da der Port wechselt). */
 function serverScope() {
-  return serverUrl();
+  return getMode() === 'local' ? 'local' : onlineServerUrl();
 }

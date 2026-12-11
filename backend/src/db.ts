@@ -16,14 +16,28 @@ export function parseDatabaseUrl(url: string) {
   };
 }
 
-const adapter = new PrismaMariaDb({
-  ...parseDatabaseUrl(config.DATABASE_URL),
-  connectionLimit: config.DATABASE_CONNECTION_LIMIT,
-  // MySQL 8.4 verwendet caching_sha2_password; ohne TLS muss der Public Key abgerufen werden dürfen.
-  allowPublicKeyRetrieval: true,
-});
+/** Offline-Modus (Desktop-Client): SQLite-Datei statt MySQL, erkennbar an „file:“. */
+export const isSqlite = config.DATABASE_URL.startsWith('file:');
 
-export const prisma = new PrismaClient({ adapter });
+async function createClient(): Promise<PrismaClient> {
+  if (isSqlite) {
+    // Gleiche Modelle, anderer Datenbanktreiber (node:sqlite, kein nativer Code)
+    const [{ PrismaClient: SqliteClient }, { PrismaNodeSqlite }] = await Promise.all([
+      import('./generated/prisma-sqlite/client.js'),
+      import('@startup-sim/sqlite-adapter'),
+    ]);
+    return new SqliteClient({ adapter: new PrismaNodeSqlite({ url: config.DATABASE_URL, timeout: 10_000 }) }) as unknown as PrismaClient;
+  }
+  const adapter = new PrismaMariaDb({
+    ...parseDatabaseUrl(config.DATABASE_URL),
+    connectionLimit: config.DATABASE_CONNECTION_LIMIT,
+    // MySQL 8.4 verwendet caching_sha2_password; ohne TLS muss der Public Key abgerufen werden dürfen.
+    allowPublicKeyRetrieval: true,
+  });
+  return new PrismaClient({ adapter });
+}
+
+export const prisma = await createClient();
 export type Db = typeof prisma;
 export type Tx = Parameters<Parameters<typeof prisma.$transaction>[0]>[0];
 

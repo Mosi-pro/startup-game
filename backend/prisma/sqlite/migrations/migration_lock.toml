@@ -1,0 +1,2 @@
+# Migrationen der SQLite-Spielstände (Offline-Modus). Werden von src/local/sqliteMigrate.ts angewendet.
+provider = "sqlite"

@@ -48,6 +48,27 @@ jobs:
         run: npm run db:seed
       - name: Tests
         run: npm test
+      - name: SQLite-Migrationen passen zum Datenmodell (Offline-Modus)
+        working-directory: backend
+        run: |
+          npx prisma migrate diff --from-migrations prisma/sqlite/migrations --to-schema prisma/sqlite/schema.prisma --exit-code \
+            && echo "SQLite-Migrationen sind aktuell" \
+            || { echo "::error::SQLite-Migration fehlt – siehe docs/DATENBANKMODELL.md (Offline-Modus)"; exit 1; }
+      - name: Tests gegen SQLite (Offline-Modus der EXE)
+        working-directory: backend
+        env:
+          DATABASE_URL: file:${{ runner.temp }}/offline-test.db
+        run: |
+          npx tsx scripts/sqliteInit.ts
+          npm test
+      - name: Offline-Server bündeln und Starttest
+        run: |
+          node desktop/scripts/bundle-server.mjs
+          STARTUP_SIM_DATA_DIR="$RUNNER_TEMP/offline" STARTUP_SIM_MIGRATIONS_DIR=desktop/local-server/migrations PORT=3999 \
+            node desktop/local-server/server.mjs > "$RUNNER_TEMP/offline.log" 2>&1 &
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3999/api/health && break; sleep 1; done
+          curl -fs -X POST http://127.0.0.1:3999/api/auth/local | grep -q accessToken
+          echo; echo "Offline-Server startet und meldet den lokalen Spieler an"
       - name: Produktions-Build (Backend + Web-Frontend)
         run: npm run build
       - name: Shellcheck (Installationsskripte)

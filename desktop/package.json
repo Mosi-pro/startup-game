@@ -7,7 +7,7 @@
   "private": true,
   "main": "dist/main.js",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node scripts/bundle-server.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "dev": "npm run build && cross-env STARTUP_SIM_DEV_URL=http://localhost:5173 electron .",
     "start": "npm run build && electron .",
@@ -20,6 +20,7 @@
     "cross-env": "^10.0.0",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
     "typescript": "^5.9.0"
   }
 }

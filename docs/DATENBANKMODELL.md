@@ -74,6 +74,18 @@ Erste Migration: `backend/prisma/migrations/*_init` (55 Tabellen), getestet gege
 | `bank_transactions` | Kontobewegungen Geschäfts- und Privatkonto (Löschfrist 400 Spieltage) |
 | `company_month_stats` | verdichtete Monatswerte (Umsatz, Wareneinsatz, Kosten, USt) – Grundlage für Erklärungen, BWA und Prognose |
 
+## SQLite-Variante (Offline-Modus der EXE)
+
+Aus `prisma/schema.prisma` erzeugt `scripts/sqlite-schema.mjs` bei jedem `prisma:generate` das gleichwertige SQLite-Schema (`prisma/sqlite/schema.prisma`, nicht eingecheckt) und einen zweiten Prisma-Client (`src/generated/prisma-sqlite`). `src/db.ts` wählt anhand von `DATABASE_URL` (`file:` → SQLite, sonst MySQL/MariaDB). Beide Datenbanken laufen in CI durch dieselbe Testsuite.
+
+**Bei jeder Schemaänderung** zusätzlich eine SQLite-Migration anlegen (CI prüft das):
+
+```bash
+cd backend
+mkdir prisma/sqlite/migrations/0002_<name>
+npm run --silent db:sqlite:diff > prisma/sqlite/migrations/0002_<name>/migration.sql
+```
+
 ## Integritätsregeln für spätere Phasen
 
 * Ein Investorenabschluss erzeugt in **einer** Transaktion: `investor_transactions` + `journal_entries` (Bank an Eigenkapital) + neue `shareholdings` + Budgetabbuchung. Ohne Buchungssatz kein Abschluss (FK `journalEntryId` ist Pflicht und eindeutig).

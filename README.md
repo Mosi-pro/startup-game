@@ -2,7 +2,7 @@
 
 **Your idea. Your company. Your economy. Your future.**
 
-Realistische Multiplayer-Unternehmenssimulation: eigene Geschäftsideen, 30 Branchen, Gründung mit Familienunterstützung, Eigenfinanzierung oder vor einer Investorenjury, Bank, Finanzamt, Gewerbeamt, Notar, Handelsregister und IHK mit echten deutschen Regeln und eine gemeinsame Wirtschaft im Multiplayer. Gespielt wird als **Windows-Programm**; der Server hält nur das, was die Spieler gemeinsam brauchen.
+Realistische Multiplayer-Unternehmenssimulation: eigene Geschäftsideen, 30 Branchen, Gründung mit Familienunterstützung, Eigenfinanzierung oder vor einer Investorenjury, Bank, Finanzamt, Gewerbeamt, Notar, Handelsregister und IHK mit echten deutschen Regeln und eine gemeinsame Wirtschaft im Multiplayer. Gespielt wird als **Windows-Programm** – **offline als Einzelspieler ohne Server** oder online im Multiplayer, wo der Server nur das hält, was die Spieler gemeinsam brauchen.
 
 > **Stand:** Phase 1 (Accounts, Welten, Spielzeit, Multiplayer, Admin-Panel, CI/CD, VPS-Installation) und erster Wirtschaftskern: Gründung als e. K., UG oder GmbH mit allen Behördenwegen, Geschäfts- und Privatkonto, tägliches Geschäft in 30 Branchen, Umsatzsteuer-Voranmeldung, Jahreserklärungen, Bescheide, Vorauszahlungen, Mahnwesen und Pfändung. Regeln: [docs/WIRTSCHAFT.md](docs/WIRTSCHAFT.md) · Fahrplan: [docs/ROADMAP.md](docs/ROADMAP.md).
 
@@ -46,7 +46,7 @@ Update: `sudo bash /opt/startup-simulator/scripts/update.sh`
   ```
   Ergebnis: `release/STARTUP-SIMULATOR-Setup.exe` und `release/STARTUP-SIMULATOR-Portable.exe` (in CI zusätzlich `STARTUP-SIMULATOR-Windows.zip`).
 
-Die App verbindet sich beim Start automatisch mit dem Spielserver, prüft die Version und merkt sich die Anmeldung. Mehr: [docs/DESKTOP.md](docs/DESKTOP.md).
+Beim ersten Start wählt man **Offline spielen** (das ganze Spiel läuft auf dem PC, Spielstand unter `%APPDATA%\STARTUP SIMULATOR\offline`, kein Konto nötig) oder **Online spielen** (offizieller Spielserver, Multiplayer). Der Modus lässt sich jederzeit wechseln. Mehr: [docs/DESKTOP.md](docs/DESKTOP.md).
 
 ## Lokale Entwicklung
 

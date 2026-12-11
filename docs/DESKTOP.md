@@ -1,6 +1,17 @@
 # Windows-Desktop-Client
 
-Der Desktop-Client ist das eigentliche Spiel: die komplette Oberfläche läuft lokal in Electron. Verbindliche Spielstände (Konten, Firmen, Steuerkonto) liegen auf dem Spielserver; alle rechenintensiven Ansichten – Marktprognose, Preis-Szenarien, BWA, Steuervorschau – rechnet der PC mit denselben Formeln wie der Server (`shared/src/economy`).
+Der Desktop-Client ist das eigentliche Spiel: die komplette Oberfläche läuft lokal in Electron, im Offline-Modus zusätzlich der komplette Spielserver. Online liegen verbindliche Spielstände (Konten, Firmen, Steuerkonto) auf dem Spielserver; alle rechenintensiven Ansichten – Marktprognose, Preis-Szenarien, BWA, Steuervorschau – rechnet der PC mit denselben Formeln wie der Server (`shared/src/economy`).
+
+## Spielmodi
+
+| Modus | Was läuft wo | Spielstand |
+|---|---|---|
+| **Offline** (Einzelspieler) | Der mitgelieferte Spielserver startet als Hilfsprozess der App auf `127.0.0.1` (zufälliger Port). Keine Internetverbindung, kein Konto – Anmeldung automatisch. Die Spielzeit läuft nur, solange das Spiel geöffnet ist. | `%APPDATA%\STARTUP SIMULATOR\offline\spielstand.db` (SQLite) |
+| **Online** (Multiplayer) | Offizieller Spielserver `http://62.83.118.174` | auf dem Server (MySQL/MariaDB) |
+
+Die Wahl erscheint beim ersten Start und lässt sich über „Modus“ (unten links) jederzeit ändern. Ist der Online-Server nicht erreichbar, bietet die App direkt „Offline spielen“ an.
+
+Technik des Offline-Modus: Derselbe Servercode wie online wird beim Build mit esbuild zu `local-server/server.mjs` gebündelt und neben `app.asar` entpackt ausgeliefert. Als Datenbank dient das in Electron eingebaute `node:sqlite` über einen Prisma-Treiberadapter (`backend/vendor/sqlite-adapter`) – ohne native Module. Spielstände werden beim Start automatisch auf die neueste Version migriert (`prisma/sqlite/migrations`).
 
 ## Funktionen
 

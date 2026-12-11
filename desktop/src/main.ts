@@ -2,7 +2,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { app, BrowserWindow, dialog, ipcMain, Menu, net, protocol, shell, screen } from 'electron';
 import { loadConfig, saveConfig, secureGet, secureSet } from './store';
-import { serverUrl } from './serverConfig';
+import { getMode, serverUrl, setModeValue, type GameMode } from './serverConfig';
+import { localServerError, offlineDataDir, startLocalServer, stopLocalServer } from './localServer';
 
 const APP_SCHEME = 'app';
 const APP_HOST = 'startup-simulator';
@@ -130,6 +131,13 @@ function createMainWindow() {
 
 /** Verbindungstest aus dem Hauptprozess (kein CORS, mit Zeitlimit). */
 async function testConnection() {
+  if (getMode() === 'local') {
+    try {
+      await startLocalServer();
+    } catch (e) {
+      return { ok: false, error: (e as Error).message || localServerError() || 'Der Offline-Spielserver konnte nicht gestartet werden.' };
+    }
+  }
   const url = serverUrl();
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
@@ -161,7 +169,27 @@ function registerIpc() {
     electron: process.versions.electron,
     chrome: process.versions.chrome,
   }));
-  ipcMain.handle('server:get', () => serverUrl());
+  ipcMain.handle('server:get', async () => {
+    if (getMode() === 'local') await startLocalServer().catch(() => undefined);
+    return serverUrl();
+  });
+  ipcMain.handle('mode:get', () => ({ mode: getMode(), offlineDir: offlineDataDir() }));
+  ipcMain.handle('mode:set', async (_e, m: unknown) => {
+    if (m !== 'local' && m !== 'online') return { ok: false, error: 'Ungültiger Modus.' };
+    const next = m as GameMode;
+    if (next === getMode()) return { ok: true };
+    if (next === 'online') await stopLocalServer();
+    setModeValue(next);
+    saveConfig({ mode: next });
+    if (next === 'local') {
+      try {
+        await startLocalServer();
+      } catch (e) {
+        return { ok: false, error: (e as Error).message };
+      }
+    }
+    return { ok: true };
+  });
   ipcMain.handle('server:test', () => testConnection());
   ipcMain.handle('secure:get', (_e, key: unknown) => (typeof key === 'string' && ALLOWED_SECURE_KEYS.has(key) ? secureGet(key) : null));
   ipcMain.handle('secure:set', (_e, key: unknown, value: unknown) => {
@@ -183,6 +211,9 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
+  setModeValue(loadConfig().mode ?? null);
+  // Offline-Modus: Spielserver schon parallel zum Fensteraufbau starten
+  if (getMode() === 'local') void startLocalServer().catch(() => undefined);
   registerAppProtocol();
   registerIpc();
   createSplash();
@@ -190,3 +221,12 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+
+// Beim Beenden den Offline-Spielstand sauber sichern, bevor die App schließt.
+let quitting = false;
+app.on('before-quit', (e) => {
+  if (quitting || getMode() !== 'local') return;
+  e.preventDefault();
+  quitting = true;
+  void stopLocalServer().finally(() => app.quit());
+});

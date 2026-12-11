@@ -69,7 +69,8 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
 
   async start() {
     const worlds = await prisma.world.findMany({ where: { status: 'ACTIVE' } });
-    for (const w of worlds) await this.addWorld(w, { catchUp: true });
+    // Offline-Modus: Die Zeit steht, solange das Spiel geschlossen ist – kein Nachholen.
+    for (const w of worlds) await this.addWorld(w, { catchUp: !config.LOCAL_MODE });
     this.timer = setInterval(() => void this.tick(), config.CLOCK_TICK_MS);
     logger.info({ worlds: worlds.length }, 'Spielzeit-Engine gestartet');
   }

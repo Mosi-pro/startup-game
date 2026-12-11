@@ -28,6 +28,13 @@ const envSchema = z.object({
   WORLD_EVENT_RETENTION: z.coerce.number().int().min(100).default(1000),
   TRUST_PROXY: z.coerce.number().int().min(0).default(1),
   MAX_OWNED_WORLDS_PER_USER: z.coerce.number().int().min(1).default(5),
+  /** Offline-Modus der EXE: lokaler Einzelspieler-Server auf 127.0.0.1 mit SQLite. */
+  LOCAL_MODE: z
+    .string()
+    .default('false')
+    .transform((v) => v === 'true'),
+  /** Anzeigename des lokalen Spielers im Offline-Modus. */
+  LOCAL_PLAYER_NAME: z.string().default('Gründer'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
