@@ -8,7 +8,9 @@ const formatter = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 
 
 export function formatEuro(cents: Cents | bigint): string {
   const value = typeof cents === 'bigint' ? Number(cents) : cents;
-  return formatter.format(value / 100);
+  const euro = value / 100;
+  // Vermeidet die Anzeige "-0,00 €" bei Beträgen, die auf null runden.
+  return formatter.format(Math.abs(euro) < 0.005 ? 0 : euro);
 }
 
 export function euroToCents(euro: number): Cents {

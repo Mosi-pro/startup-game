@@ -63,6 +63,17 @@ Erste Migration: `backend/prisma/migrations/*_init` (55 Tabellen), getestet gege
 ### 11. Gründungsbibliothek (Phase 3/9)
 `startup_categories`, `startup_ideas` (≥ 100 Ideen geplant), `startup_templates`, `startup_requirements`
 
+### 12. Wirtschaftskern: Bank, Behörden, Finanzamt
+| Tabelle | Inhalt |
+|---|---|
+| `companies` (erweitert) | Geschäftskonto, Preis, Marketing, Ruf, Steuernummer, HRB, Kleinunternehmer, USt-Turnus, Verlustvorträge, Vorauszahlungen |
+| `authority_cases` | Behördenvorgänge (Gewerbeamt, Notar, Handelsregister, Transparenzregister, IHK, Finanzamt) mit Status und Fristen |
+| `letters` | Posteingang: Bescheide, Mahnungen, Erinnerungen, Informationen |
+| `tax_filings` | Erklärungen je Steuerart und Zeitraum (eindeutig je Firma/Art/Jahr/Zeitraum), Status bis Bescheid oder Schätzung |
+| `tax_liabilities` | Steuerkonto: Steuern, Vorauszahlungen, Zuschläge, Gebühren mit Zahler (Firma/privat) |
+| `bank_transactions` | Kontobewegungen Geschäfts- und Privatkonto (Löschfrist 400 Spieltage) |
+| `company_month_stats` | verdichtete Monatswerte (Umsatz, Wareneinsatz, Kosten, USt) – Grundlage für Erklärungen, BWA und Prognose |
+
 ## Integritätsregeln für spätere Phasen
 
 * Ein Investorenabschluss erzeugt in **einer** Transaktion: `investor_transactions` + `journal_entries` (Bank an Eigenkapital) + neue `shareholdings` + Budgetabbuchung. Ohne Buchungssatz kein Abschluss (FK `journalEntryId` ist Pflicht und eindeutig).

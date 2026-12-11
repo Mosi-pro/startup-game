@@ -96,7 +96,7 @@ function InvitesPanel({ worldId }: { worldId: string }) {
   );
 }
 
-export function WorldPage() {
+export function WorldPage({ embedded = false }: { embedded?: boolean }) {
   const { id = '' } = useParams();
   const nav = useNavigate();
   const { user } = useAuth();
@@ -144,12 +144,14 @@ export function WorldPage() {
   };
 
   return (
-    <div className="page">
+    <div className={embedded ? 'gpage' : 'page'}>
       <header className="page__head world-head">
         <div>
-          <div className="crumbs">
-            <Link to="/">Spielwelten</Link> / <span>{w.name}</span>
-          </div>
+          {!embedded && (
+            <div className="crumbs">
+              <Link to="/">Spielwelten</Link> / <span>{w.name}</span>
+            </div>
+          )}
           <h1>{w.name}</h1>
           <WorldBadges visibility={w.visibility} mode={w.mode} difficulty={w.difficulty} status={w.status} />
           {w.description && <p className="muted">{w.description}</p>}

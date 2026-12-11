@@ -6,13 +6,13 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 |---|---|---|
 | **1** | Projektarchitektur, GitHub, Datenbank, Accounts, Spielwelten | ✅ **abgeschlossen (v0.1.0)** |
 | 2 | Weltkarte, Städte, Regionen, Unternehmensstandorte | geplant |
-| 3 | Unternehmensgründung, Familienfinanzierung, Eigenfinanzierung, Spielkapital | geplant |
+| 3 | Unternehmensgründung, Familienfinanzierung, Eigenfinanzierung, Spielkapital | 🟡 Gründung, Behörden, Bank und Finanzamt fertig; Familie/Investoren offen |
 | 4 | Businessplan, Dokumentenwerkstatt, Pitch-System | geplant |
 | 5 | Investoren, Jury, Verhandlungen, Finanzierungsverträge | geplant |
 | 6 | Wirtschaft, Produkte, Produktion, Personal, Immobilien | geplant |
 | 7 | Designstudio, Logo-Editor, Marketing, Vertrieb | geplant |
 | 8 | Multiplayer-Ausbau: gemeinsame Gründungen, Handel zwischen Spielern | geplant |
-| 9 | 30 Branchen voll ausgestaltet, NPC-Unternehmen, dynamische Wirtschaft | geplant |
+| 9 | 30 Branchen voll ausgestaltet, NPC-Unternehmen, dynamische Wirtschaft | 🟡 Marktmodell für alle 30 Branchen vorhanden |
 | 10 | Desktop-EXE-Feinschliff, Auto-Update, automatisches VPS-Deployment | Grundlage steht bereits |
 | 11 | Sicherheit, Performance, Lasttests, Release 1.0 | laufend |
 
@@ -33,7 +33,17 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] `scripts/install.sh` und `scripts/update.sh` für Debian 13 / CloudPanel
 - [x] 30 Branchen als Stammdaten
 
-## Phase 2 – Weltkarte & Standorte (nächster Schritt)
+## Wirtschaftskern (vorgezogen, erledigt)
+
+- [x] Gründung e. K./UG/GmbH mit Gewerbeamt, Notar, Handelsregister, Transparenzregister, IHK, Fragebogen
+- [x] Geschäfts- und Privatkonto, Einlage/Entnahme, Dispo, Lebenshaltung, Krankenversicherung
+- [x] Tagesgeschäft für 30 Branchen in 20 Städten
+- [x] Finanzamt komplett: Voranmeldungen, Jahreserklärungen, Bescheide, Vorauszahlungen, Schätzung, Zuschläge, Vollstreckung
+- [x] Prognosen und Auswertungen auf dem PC
+
+Als Nächstes: Mitarbeiter und Lohnabrechnung (Sozialversicherung, Lohnsteuer), Geschäftsführergehalt und Gewinnausschüttung, Buchung in die doppelte Buchführung, Familie und Investoren, Betriebsprüfung, Insolvenz.
+
+## Phase 2 – Weltkarte & Standorte
 
 1. Seed: Regionen (16 Bundesländer + DACH-Erweiterung vorbereitet) und ≥ 60 Städte mit Koordinaten, Einwohnern, Kaufkraft-, Miet- und Lohnindex.
 2. `world_city_states` beim Anlegen einer Welt initialisieren; Konjunktur-Tages-Handler.

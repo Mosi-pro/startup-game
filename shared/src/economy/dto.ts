@@ -48,6 +48,10 @@ export interface GameStateDto {
   company: CompanyDto | null;
   unreadLetters: number;
   openTasks: number;
+  /** Offene Behördenvorgänge, die auf den Spieler warten. */
+  openCases: number;
+  /** Abzugebende Steuererklärungen. */
+  openFilings: number;
   openLiabilitiesCents: number;
   overdueLiabilities: number;
 }

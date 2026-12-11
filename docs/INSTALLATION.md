@@ -8,16 +8,29 @@ Diese Adresse ist fest im Windows-Client hinterlegt (`desktop/src/serverConfig.t
 ```
 Betreiber                                   Spieler
 ─────────                                   ───────
-1. install.sh auf dem VPS ausführen         
-2. Release erstellen → EXE liegt auf GitHub 
-3. fetch-client.sh legt die EXE auf den     
-   Server (passiert in install/update auto.)
-                                            4. http://62.83.118.174 öffnen
-                                            5. „Windows-App“ herunterladen, installieren
-                                            6. Spiel starten → verbindet sich automatisch
+1. install.sh auf dem VPS ausführen
+2. Release erstellen (Tag v*) → GitHub baut
+   STARTUP-SIMULATOR-Windows.zip
+3. Download-Link weitergeben
+                                            4. ZIP laden, entpacken
+                                            5. STARTUP-SIMULATOR starten
+                                            6. verbindet sich automatisch
 ```
 
-Spieler müssen nichts konfigurieren. Browser und Windows-App verwenden dieselben Konten und Spielstände.
+Spieler müssen nichts konfigurieren. Auf dem Server läuft nur der Spielserver (API, Echtzeit, Tagesabschluss) – keine Weboberfläche, keine Downloads.
+
+### Ressourcen
+
+Ausgelegt auf einen kleinen VPS (**3 GB RAM, 40 GB Speicher**), auf dem CloudPanel und MySQL mitlaufen:
+
+| Maßnahme | Wert |
+|---|---|
+| Installierte Pakete | nur `shared` + `backend` (≈ 410 MB) |
+| Node-Heap / systemd | `--max-old-space-size=320`, `MemoryHigh=450M`, `MemoryMax=600M` |
+| Datenbankverbindungen | `DATABASE_CONNECTION_LIMIT=4` |
+| Journal | max. 300 MB (nur nach Rückfrage, nur wenn noch keine Grenze gesetzt ist) |
+| Backups | die letzten 7 |
+| Spieldaten | Monatswerte statt Tageswerte, alte Kontobewegungen und Ereignisse werden gelöscht |
 
 ## 1. Datenbank anlegen
 
@@ -36,7 +49,6 @@ sudo bash install.sh
 
 > **Privates Repository:** `raw.githubusercontent.com` und `git clone` benötigen dann Zugangsdaten. Am einfachsten: Repository einmalig mit einem Deploy-Key/Token klonen und das Skript daraus starten, z. B.
 > `sudo bash install.sh --repo https://<TOKEN>@github.com/mosi-pro/startup-game.git`.
-> Für das Herunterladen der EXE aus GitHub-Releases den Token in `/opt/startup-simulator/.github-token` (Rechte 600) ablegen.
 
 | Schritt | Aktion | Überschreibt etwas? |
 |---|---|---|
@@ -44,12 +56,12 @@ sudo bash install.sh
 | 2 | Pakete prüfen (git, curl, openssl; mysqldump empfohlen) – Installation nur nach Rückfrage | nein |
 | 3 | Node.js ≥ 22 prüfen – Installation nur nach Rückfrage | nein |
 | 4 | Systembenutzer `startupsim`, Ordner `/opt/startup-simulator` | bricht ab, wenn Ordner nicht leer |
-| 5–6 | Repository klonen, `npm ci` | – |
+| 5–6 | Repository klonen, `npm ci` nur für Spielserver-Pakete | – |
 | 7 | `backend/.env` erzeugen (DB-Zugang, zufälliges JWT-Secret, Rechte 600) | **nie** – vorhandene `.env` bleibt |
-| 8–11 | DB-Verbindung prüfen, Migrationen, Stammdaten, Builds | – |
-| 12–13 | systemd-Dienst `startup-simulator` starten, Healthcheck | Unit nur nach Rückfrage |
+| 8–11 | Build, DB-Verbindung, Migrationen, Stammdaten, npm-Cache leeren | – |
+| 12–13 | systemd-Dienst `startup-simulator` (mit Speicherlimit) starten, Healthcheck | Unit nur nach Rückfrage |
 | 14 | Nginx-Serverblock nur für `62.83.118.174` → `127.0.0.1:3100` (inkl. WebSockets) | nur nach Rückfrage, nur wenn noch keiner existiert; bei fehlgeschlagenem `nginx -t` wird die Datei wieder entfernt |
-| 15 | Windows-Client nach `/opt/startup-simulator/downloads` legen | ersetzt nur die beiden EXE-Dateien |
+| 15 | journald auf 300 MB begrenzen | nur nach Rückfrage, nur wenn noch keine Grenze existiert |
 
 Danach optional: Administratorkonto anlegen. Später jederzeit:
 
@@ -57,27 +69,25 @@ Danach optional: Administratorkonto anlegen. Später jederzeit:
 cd /opt/startup-simulator/backend && sudo -u startupsim npm run admin:create -- admin@example.de admin
 ```
 
-## 3. Windows-Client bereitstellen
+## 3. Windows-Client verteilen
 
-Der Client wird in GitHub Actions gebaut (Tag `v*` → Release mit `STARTUP-SIMULATOR-Setup.exe` und `STARTUP-SIMULATOR-Portable.exe`).
+Der Client wird in GitHub Actions gebaut. Ein Tag `v*` erzeugt ein Release mit `STARTUP-SIMULATOR-Windows.zip` (Setup- und portable EXE) sowie Prüfsummen:
 
 ```bash
-sudo bash /opt/startup-simulator/scripts/fetch-client.sh                 # neuestes Release
-sudo bash /opt/startup-simulator/scripts/fetch-client.sh --tag v0.2.0    # bestimmte Version
-sudo bash /opt/startup-simulator/scripts/fetch-client.sh --from-dir /root/upload   # selbst gebaute EXE (z. B. per scp hochgeladen)
+git tag v0.1.1 && git push origin v0.1.1
 ```
 
-Die Prüfsummen aus dem Release werden kontrolliert. Die Dateien erscheinen sofort auf der Startseite unter „Windows-App“ (`/api/downloads`, Download über `/downloads/<datei>`). `update.sh` aktualisiert sie automatisch.
+Den Link zum Release an die Spieler weitergeben. Der Spielserver liefert keine Dateien aus.
 
 ## 4. Updates
 
 ```bash
 sudo bash /opt/startup-simulator/scripts/update.sh              # aktueller Branch
-sudo bash /opt/startup-simulator/scripts/update.sh --ref v0.2.0 # bestimmte Version (holt auch die passende EXE)
+sudo bash /opt/startup-simulator/scripts/update.sh --ref v0.2.0 # bestimmte Version
 sudo bash /opt/startup-simulator/scripts/update.sh --rollback   # Code zurück auf den Stand vor dem letzten Update
 ```
 
-Ablauf: Stand prüfen → **mysqldump-Backup** (`/opt/startup-simulator/backups`, 14 werden behalten) → Fast-Forward → `npm ci` → Migrationen → Build → Neustart → Healthcheck → Windows-Client aktualisieren.
+Ablauf: Stand prüfen → **mysqldump-Backup** (`/opt/startup-simulator/backups`, 7 werden behalten) → Fast-Forward → `npm ci` (nur Spielserver) → Migrationen → Build → npm-Cache leeren → Neustart → Healthcheck.
 
 Backup einspielen: `gunzip -c <datei>.sql.gz | mysql -u startup_sim -p startup_sim`
 

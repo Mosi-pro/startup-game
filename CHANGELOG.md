@@ -7,9 +7,17 @@
 - Anmeldeseite im zweispaltigen Produkt-Layout
 - Desktop-Client verbindet sich fest mit dem offiziellen Spielserver `http://62.83.118.174` – keine Serverauswahl mehr; automatischer Neuversuch bei Ausfall, Hinweis bei veralteter Version
 
+- Spielserver ist schlank: keine Weboberfläche und keine Downloads mehr; Installation nur der Server-Pakete, Speicherlimits im systemd-Dienst, 4 DB-Verbindungen, Journal-Grenze, 7 Backups
+- Windows-Client wird als `STARTUP-SIMULATOR-Windows.zip` im GitHub-Release verteilt
+
 ### Neu
-- Windows-Client wird auf dem Spielserver bereitgestellt (`/downloads`, `/api/downloads`, `scripts/fetch-client.sh`) und auf der Startseite angeboten
-- `install.sh`: Nginx-Serverblock für die IP (mit Rückfrage und `nginx -t`), Bereitstellung der EXE; `update.sh` aktualisiert die Downloads
+- Wirtschaftskern: Gründung als e. K., UG oder GmbH mit Gewerbeamt, Notar, Handelsregister, Transparenzregister, IHK und Fragebogen zur steuerlichen Erfassung
+- Geschäfts- und Privatkonto mit Kontoauszug, Einlage/Entnahme, Dispozinsen, Lebenshaltung und Krankenversicherung
+- Tägliches Geschäft in 30 Branchen und 20 Städten (Preis, Marketing, Ruf, Kapazität, Wettbewerb)
+- Finanzamt: USt-Voranmeldung, Jahreserklärungen (USt, GewSt, ESt/KSt), Bescheide, Vorauszahlungen, Schätzung, Zuschläge, Zwangsgeld, Mahnung, Vollstreckung, Kontopfändung, SEPA-Lastschrift
+- Posteingang mit Briefen aller Behörden
+- Prognosen, Preis-Szenarien, BWA und Steuervorschau werden auf dem PC berechnet
+- `install.sh`: Nginx-Serverblock für die IP (mit Rückfrage und `nginx -t`), journald-Grenze
 
 ## [0.1.0] – Phase 1
 

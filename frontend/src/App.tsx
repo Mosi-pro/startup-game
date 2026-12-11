@@ -6,7 +6,7 @@ import { AuthPage } from './pages/AuthPage';
 import { Layout } from './components/Layout';
 import { LobbyPage } from './pages/LobbyPage';
 import { CreateWorldPage } from './pages/CreateWorldPage';
-import { WorldPage } from './pages/WorldPage';
+import { GameShell } from './game/GameShell';
 import { ProfilePage } from './pages/ProfilePage';
 import { AdminPage } from './pages/AdminPage';
 import { Spinner } from './components/ui';
@@ -19,10 +19,10 @@ function Authed() {
   return (
     <HashRouter>
       <Routes>
+        <Route path="welten/:id/*" element={<GameShell />} />
         <Route element={<Layout />}>
           <Route index element={<LobbyPage />} />
           <Route path="welten/neu" element={<CreateWorldPage />} />
-          <Route path="welten/:id" element={<WorldPage />} />
           <Route path="profil" element={<ProfilePage />} />
           {staff && <Route path="admin" element={<AdminPage />} />}
           <Route path="*" element={<Navigate to="/" replace />} />

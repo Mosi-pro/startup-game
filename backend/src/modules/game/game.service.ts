@@ -127,6 +127,8 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     company: company ? await companyDto(company) : null,
     unreadLetters,
     openTasks: openTasks + openFilings,
+    openCases: openTasks,
+    openFilings,
     openLiabilitiesCents: liabilities.reduce((a, l) => a + n(l.amountCents) - n(l.paidCents), 0),
     overdueLiabilities: liabilities.filter((l) => l.dueGameDay < ctx.gameDay).length,
   };
