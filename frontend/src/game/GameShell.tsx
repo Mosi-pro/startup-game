@@ -23,10 +23,11 @@ const LEGAL_SHORT: Record<string, string> = { EINZELUNTERNEHMEN: 'Einzelunterneh
 
 function Clock({ clock }: { clock: WorldClockState | null }) {
   const [, setT] = useState(0);
+  const fast = (clock?.timeScale ?? 1) > 1;
   useEffect(() => {
-    const i = setInterval(() => setT((x) => x + 1), 1000);
+    const i = setInterval(() => setT((x) => x + 1), fast ? 250 : 1000);
     return () => clearInterval(i);
-  }, []);
+  }, [fast]);
   if (!clock) return null;
   const d = currentGameDateTime(clock);
   const date = d.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC' });

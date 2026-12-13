@@ -102,14 +102,18 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
   getState(worldId: string): WorldClockState | null {
     const e = this.entries.get(worldId);
     if (!e) return null;
+    // Fortschritt auf „jetzt“ hochrechnen: Clients setzen den Empfangszeitpunkt als Bezug,
+    // damit abweichende PC-Uhren im Zeitraffer nicht vervielfacht werden.
+    const now = Date.now();
+    const live = e.dayProgressMs + Math.max(0, now - e.lastTickAt) * e.timeScale;
     return {
       gameStartDate: e.gameStartDate,
       currentGameDay: e.currentGameDay,
-      dayProgressMs: e.dayProgressMs,
+      dayProgressMs: Math.min(Math.round(live), e.msPerGameDay - 1),
       msPerGameDay: e.msPerGameDay,
       timeScale: e.timeScale,
       paused: false,
-      serverTime: new Date(e.lastTickAt).toISOString(),
+      serverTime: new Date(now).toISOString(),
     };
   }
 
@@ -197,7 +201,8 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
           logger.error({ err, worldId: e.id }, 'Fehler im Spielzeit-Tick');
           return false;
         });
-        if (broadcast && !changedDay) this.emitClock(e);
+        // Im Zeitraffer jede Sekunde abgleichen, sonst alle 10 Sekunden
+        if (!changedDay && (broadcast || e.timeScale > 1)) this.emitClock(e);
       }),
     );
   }

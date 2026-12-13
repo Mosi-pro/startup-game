@@ -60,21 +60,48 @@ export function GameProvider({ worldId, children, fallback }: { worldId: string;
   const onUpdate = useCallback(() => void reloadWorld(), [reloadWorld]);
   const rt = useWorldRealtime(worldId, world?.clock ?? null, onUpdate);
 
-  // Neuer Spieltag -> Zustand neu laden (leicht verzögert, damit der Server fertig gebucht hat)
+  // Neuer Spieltag -> Zustand neu laden. Im Zeitraffer wechseln die Tage im Sekundentakt:
+  // Ladevorgänge werden deshalb gebündelt (nie zwei gleichzeitig, höchstens alle 1,5 s),
+  // damit sich Anfragen nicht stauen und die Oberfläche flüssig bleibt.
   const lastDay = useRef<number | null>(null);
+  const loading = useRef(false);
+  const pending = useRef(false);
+  const lastLoad = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const runReload = useCallback(async () => {
+    if (loading.current) {
+      pending.current = true;
+      return;
+    }
+    loading.current = true;
+    pending.current = false;
+    try {
+      await reload();
+      setDayTick((x) => x + 1);
+    } finally {
+      lastLoad.current = Date.now();
+      loading.current = false;
+      if (pending.current) schedule();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reload]);
+  const schedule = useCallback(() => {
+    if (timer.current) return;
+    const wait = Math.max(400, 1500 - (Date.now() - lastLoad.current));
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      void runReload();
+    }, wait);
+  }, [runReload]);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
   useEffect(() => {
     const day = rt.clock?.currentGameDay;
     if (day == null) return;
-    if (lastDay.current != null && day !== lastDay.current) {
-      const t = setTimeout(() => {
-        void reload();
-        setDayTick((x) => x + 1);
-      }, 400);
-      lastDay.current = day;
-      return () => clearTimeout(t);
-    }
+    if (lastDay.current != null && day !== lastDay.current) schedule();
     lastDay.current = day;
-  }, [rt.clock?.currentGameDay, reload]);
+  }, [rt.clock?.currentGameDay, schedule]);
 
   const value = useMemo<GameCtx | null>(() => {
     if (!world || !state) return null;
