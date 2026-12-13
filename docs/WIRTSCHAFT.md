@@ -72,3 +72,24 @@ Existenzgründer-Befreiung für Einzelunternehmen unter der Gewinngrenze.
 
 Guthaben werden mit offenen Forderungen verrechnet (§ 226 AO). Mit SEPA-Lastschriftmandat
 zieht das Finanzamt am Fälligkeitstag automatisch ein.
+
+## Kundenverhandlungen
+
+Geschäftskunden senden Anfragen (max. 3 offen) mit Menge und Wunschtermin. Jeder Kundentyp hat
+ein verdecktes Budget, Eröffnungsangebot, Zugeständnisbereitschaft und Geduld. Längere Zahlungsziele
+und schnellere Lieferung erhöhen das Budget. Zu hohe Forderungen verschlechtern die Stimmung oder
+führen zum Abbruch. Eine Bonitätsauskunft (25 € + USt) zeigt die Bonität A–D.
+
+Aufträge belegen die eigene Kapazität vorrangig. Bei Fertigstellung wird die Rechnung mit USt
+gestellt (Soll-Versteuerung), Verspätung kostet 0,5 % je Tag (max. 5 %). Zahlt der Kunde nicht,
+folgt nach 14 Tagen eine Mahnung, nach 45 Tagen der Forderungsausfall mit Korrektur von Umsatz und
+USt (§ 17 UStG).
+
+## TV-Pitch „Kapitalrunde“
+
+Fiktive Sendung auf „Kanal 8“. UG und GmbH können sich bewerben (Abstand 90 Tage). Nach dem Casting
+legt man Kapitalbedarf und angebotenen Anteil fest. Im Studio stellen fünf Investoren Fragen;
+Übertreibungen verbessern den Eindruck, werden aber erkannt oder fallen in der Due Diligence auf.
+Jeder Investor macht ein Angebot oder steigt aus; ein Gegenangebot ist möglich. Nach bestandener
+Due Diligence folgt die Kapitalerhöhung: neue Anteile, Agio als Eigenkapital, Notar 1.200 € + USt,
+Handelsregister 150 €. Die Ausstrahlung erhöht die Nachfrage für 28 Tage.

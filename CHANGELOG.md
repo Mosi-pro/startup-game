@@ -11,6 +11,10 @@
 - Windows-Client wird als `STARTUP-SIMULATOR-Windows.zip` im GitHub-Release verteilt
 
 ### Neu
+- **Kundenverhandlungen**: Geschäftskunden (Konzern, Mittelstand, Behörde, Startup, Eilkunde, Händler) schicken Anfragen; Preis, Zahlungsziel und Lieferzeit werden verhandelt (Gegenangebote, Stimmung, Geduld, Abbruch). Bonitätsauskunft (29,75 €), Lieferung aus der eigenen Kapazität, Rechnung mit USt bei Fertigstellung, Vertragsstrafe bei Verspätung, Zahlungsverzug, Mahnung und Forderungsausfall mit USt-Korrektur (§ 17 UStG)
+- **TV-Pitch „Kapitalrunde“** (fiktive Gründershow auf „Kanal 8“ mit fünf erfundenen Investoren): Bewerbung und Casting, Vorbereitung (Kapitalbedarf, Anteil, Bewertung), Studio-Pitch mit Fragen (ehrlich, übertreiben, ausweichen), Angebote, Gegenangebot, Due Diligence, Kapitalerhöhung beim Notar; nur UG/GmbH
+- **TV-Effekt**: Nach der Ausstrahlung steigt die Nachfrage für vier Wochen, Investoren bringen dauerhafte Vorteile
+- Sicherere Offline-Migrationen: Fremdschlüssel-Prüfung nach jeder SQLite-Migration, Spalten werden ergänzt statt Tabellen neu angelegt
 - **Zeitraffer**: Spielzeit während des Spielens anhalten oder vorspulen (x1, x50, x100, x360) über die Leiste neben der Spieluhr; nur Besitzer und Welt-Admins, Mitspieler sehen den aktiven Faktor; Änderungen erscheinen im Welt-Ereignisprotokoll
 - **Offline-Modus**: Die EXE ist ohne Server spielbar. Moduswahl beim Start (Offline/Online, jederzeit wechselbar), mitgelieferter Spielserver mit SQLite-Spielstand auf dem PC, automatische Anmeldung, Spielzeit pausiert bei geschlossenem Spiel; CI testet zusätzlich gegen SQLite
 - Wirtschaftskern: Gründung als e. K., UG oder GmbH mit Gewerbeamt, Notar, Handelsregister, Transparenzregister, IHK und Fragebogen zur steuerlichen Erfassung

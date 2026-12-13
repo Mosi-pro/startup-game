@@ -15,6 +15,8 @@ import { TaxOffice } from './pages/TaxOffice';
 import { Authorities } from './pages/Authorities';
 import { Mail } from './pages/Mail';
 import { Reports } from './pages/Reports';
+import { Orders } from './pages/Orders';
+import { TvPitch } from './pages/TvPitch';
 import { WorldPage } from '../pages/WorldPage';
 
 const LEGAL_SHORT: Record<string, string> = { EINZELUNTERNEHMEN: 'Einzelunternehmen', UG: 'UG (haftungsbeschränkt)', GMBH: 'GmbH' };
@@ -139,6 +141,8 @@ function Shell() {
           <div className="gnav__group">Unternehmen</div>
           <NavItem to={base} end label="Cockpit" />
           {c ? <NavItem to={`${base}/betrieb`} label="Betrieb & Preise" /> : <NavItem to={`${base}/gruendung`} label="Unternehmen gründen" />}
+          {c && <NavItem to={`${base}/auftraege`} label="Kunden & Aufträge" badge={g.state.openDealRequests || undefined} />}
+          {c && <NavItem to={`${base}/tv-pitch`} label="TV-Pitch" badge={g.state.pitchAction ? 1 : undefined} />}
           <NavItem to={`${base}/auswertungen`} label="Auswertungen" />
           <div className="gnav__group">Finanzen & Verwaltung</div>
           <NavItem to={`${base}/bank`} label="Bank" />
@@ -165,6 +169,11 @@ function Shell() {
           <Clock clock={g.clock} />
           <TimeControl />
           <div className="topbar__spacer" />
+          {c && c.demandBoostUntilDay != null && c.demandBoostUntilDay >= g.state.gameDay && (
+            <span className="boost-badge" title={`TV-Effekt bis ${g.dayLabel(c.demandBoostUntilDay)}`}>
+              TV-Effekt +{Math.round((c.demandBoostFactor - 1) * 100)} % Nachfrage
+            </span>
+          )}
           {c && (
             <Link to={`${base}/bank`} className="topbar__acct" title="Geschäftskonto">
               <span>Geschäftskonto</span>
@@ -190,6 +199,8 @@ function Shell() {
             <Route path="behoerden" element={<Authorities />} />
             <Route path="post" element={<Mail />} />
             <Route path="auswertungen" element={<Reports />} />
+            <Route path="auftraege" element={c ? <Orders /> : <Navigate to={`${base}/gruendung`} replace />} />
+            <Route path="tv-pitch" element={c ? <TvPitch /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="welt" element={<WorldPage embedded />} />
             <Route path="*" element={<Navigate to={base} replace />} />
           </Routes>

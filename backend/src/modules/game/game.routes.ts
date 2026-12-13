@@ -1,5 +1,16 @@
 import { Router } from 'express';
-import { caseSubmitSchema, foundCompanySchema, transferSchema, updateCompanySchema } from '@startup-sim/shared';
+import {
+  caseSubmitSchema,
+  dealAcceptSchema,
+  dealOfferSchema,
+  foundCompanySchema,
+  pitchAnswerSchema,
+  pitchCounterSchema,
+  pitchInvestorSchema,
+  pitchPrepareSchema,
+  transferSchema,
+  updateCompanySchema,
+} from '@startup-sim/shared';
 import { parseBody } from '../../http/errors.js';
 import { requireAuth } from '../auth/middleware.js';
 import { audit } from '../../audit.js';
@@ -65,4 +76,55 @@ gameRouter.post<P & { lid: string }>('/tax/liabilities/:lid/pay', async (req, re
 });
 gameRouter.get<P>('/stats', async (req, res) => {
   res.json({ months: await svc.monthStats(req.params.id, uid(req)) });
+});
+
+// ---------------- Kundenaufträge ----------------
+type D = P & { did: string };
+gameRouter.get<P>('/deals', async (req, res) => {
+  res.json({ deals: await svc.listDeals(req.params.id, uid(req)) });
+});
+gameRouter.post<D>('/deals/:did/offer', async (req, res) => {
+  res.json(await svc.dealOffer(req.params.id, uid(req), req.params.did, parseBody(dealOfferSchema, req.body)));
+});
+gameRouter.post<D>('/deals/:did/accept', async (req, res) => {
+  const { deliveryDays } = parseBody(dealAcceptSchema, req.body ?? {});
+  res.json({ message: await svc.dealAccept(req.params.id, uid(req), req.params.did, deliveryDays) });
+});
+gameRouter.post<D>('/deals/:did/decline', async (req, res) => {
+  res.json({ message: await svc.dealDecline(req.params.id, uid(req), req.params.did) });
+});
+gameRouter.post<D>('/deals/:did/credit-check', async (req, res) => {
+  res.json({ message: await svc.dealCreditCheck(req.params.id, uid(req), req.params.did) });
+});
+
+// ---------------- TV-Pitch ----------------
+gameRouter.get<P>('/pitch', async (req, res) => {
+  res.json(await svc.getPitch(req.params.id, uid(req)));
+});
+gameRouter.post<P>('/pitch/apply', async (req, res) => {
+  res.json({ message: await svc.pitchAction(req.params.id, uid(req), { type: 'apply' }) });
+});
+gameRouter.post<P>('/pitch/prepare', async (req, res) => {
+  res.json({ message: await svc.pitchAction(req.params.id, uid(req), { type: 'prepare', ...parseBody(pitchPrepareSchema, req.body) }) });
+});
+gameRouter.post<P>('/pitch/start', async (req, res) => {
+  await svc.pitchAction(req.params.id, uid(req), { type: 'start' });
+  res.json({ ok: true });
+});
+gameRouter.post<P>('/pitch/answer', async (req, res) => {
+  await svc.pitchAction(req.params.id, uid(req), { type: 'answer', ...parseBody(pitchAnswerSchema, req.body) });
+  res.json({ ok: true });
+});
+gameRouter.post<P>('/pitch/counter', async (req, res) => {
+  res.json({ message: await svc.pitchAction(req.params.id, uid(req), { type: 'counter', ...parseBody(pitchCounterSchema, req.body) }) });
+});
+gameRouter.post<P>('/pitch/accept', async (req, res) => {
+  const { investorKey } = parseBody(pitchInvestorSchema, req.body);
+  await svc.pitchAction(req.params.id, uid(req), { type: 'accept', investorKey });
+  await audit('pitch.deal', { userId: uid(req), worldId: req.params.id, ip: req.ip, details: { investorKey } });
+  res.json({ ok: true });
+});
+gameRouter.post<P>('/pitch/leave', async (req, res) => {
+  await svc.pitchAction(req.params.id, uid(req), { type: 'leave' });
+  res.json({ ok: true });
 });

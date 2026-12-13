@@ -6,6 +6,7 @@ import {
   KLEINUNTERNEHMER_LAUFEND_CENTS,
   KLEINUNTERNEHMER_VORJAHR_CENTS,
   MONTH_NAMES,
+  demandBoostFactor,
   healthInsuranceMonthly,
   industryEconomics,
   monthlyFixedCosts,
@@ -17,6 +18,8 @@ import { config } from '../../config.js';
 import type { NewWorldEvent } from '../dayHandlers.js';
 import { addStat, cities, eur, gameDate, moveBusiness, movePrivate, n, sendLetter } from './core.js';
 import { processCasesDay } from './cases.js';
+import { runDealsDay } from './deals.js';
+import { runPitchDay } from './pitch.js';
 import { createAnnualFilings, ensureVatFilings, processTaxDay, sumStats, type WorldCtx } from './taxes.js';
 
 const OVERDRAFT_RATE = 0.13;
@@ -32,8 +35,11 @@ export async function runEconomyDay(tx: Tx, ctx: WorldCtx): Promise<NewWorldEven
   // 2) Monatsanfang: Fixkosten, Lebenshaltung, Abschluss Vormonat, Voranmeldungen
   if (date.day === 1) await runMonthStart(tx, ctx, events);
 
-  // 3) Geschäftstag aller aktiven Unternehmen
+  // 3) Geschäftstag aller aktiven Unternehmen (inkl. Großaufträge)
   await runBusinessDay(tx, ctx);
+
+  // 3b) TV-Show: Casting, Due Diligence, Ausstrahlung
+  await runPitchDay(tx, ctx, events);
 
   // 4) Finanzamt: Fristen, Bescheide, Lastschriften, Mahnwesen
   await processTaxDay(tx, ctx);
@@ -60,6 +66,10 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
     const city = cityMap.get(c.headquartersCityId ?? '');
     if (!city || !c.ownerMemberId) continue;
     const eco = industryEconomics(c.industryId);
+    // Großaufträge haben Vorrang und belegen Kapazität; der Rest bleibt für Laufkundschaft
+    const orderShare = await runDealsDay(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp }, city.name, city.purchasingPower, date.weekday);
+    const reputationNow = (await tx.company.findUniqueOrThrow({ where: { id: c.id }, select: { reputation: true } })).reputation;
+    c.reputation = reputationNow;
     const r = simulateBusinessDay(
       {
         industryId: c.industryId,
@@ -72,6 +82,8 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
         demandIndex: demandIdx.get(city.id) ?? 100,
         competitors: (competitorCount.get(`${c.headquartersCityId}|${c.industryId}`) ?? 1) - 1,
         weekday: date.weekday,
+        boostFactor: demandBoostFactor(c.demandBoostBp, c.demandBoostStartDay, c.demandBoostDays, c.investorDemandBp, ctx.gameDay),
+        capacityFactor: 1 - orderShare,
       },
       c.id,
       ctx.gameDay,

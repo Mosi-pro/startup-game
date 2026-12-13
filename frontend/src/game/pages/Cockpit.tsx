@@ -42,6 +42,9 @@ export function Cockpit() {
     for (const l of data.data.liabilities.filter((x) => x.status === 'OPEN'))
       tasks.push({ key: l.id, title: l.label, detail: `${euro(l.amountCents - l.paidCents)} ${l.dueGameDay < today ? 'überfällig' : 'fällig'}`, due: l.dueGameDay, to: `${base}/finanzamt`, tone: l.dueGameDay < today ? 'danger' : 'info' });
   }
+  if (g.state.pitchAction) tasks.push({ key: 'pitch', title: 'Drehtag „Kapitalrunde“', detail: 'Die Investoren warten im Studio', due: today, to: `${base}/tv-pitch`, tone: 'warn' });
+  if (g.state.openDealRequests > 0)
+    tasks.push({ key: 'deals', title: `${g.state.openDealRequests} Kundenanfrage${g.state.openDealRequests > 1 ? 'n' : ''}`, detail: 'Verhandeln, annehmen oder absagen', due: null, to: `${base}/auftraege`, tone: 'info' });
   tasks.sort((a, b) => (a.due ?? 1e9) - (b.due ?? 1e9));
 
   const chart = (data.data?.months ?? []).slice(-12).map((m) => ({ label: MONTH_NAMES[m.month - 1].slice(0, 3), value: m.revenueNetCents, value2: m.revenueNetCents - m.cogsNetCents - m.opexNetCents }));

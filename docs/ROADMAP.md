@@ -40,6 +40,8 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] Tagesgeschäft für 30 Branchen in 20 Städten
 - [x] Finanzamt komplett: Voranmeldungen, Jahreserklärungen, Bescheide, Vorauszahlungen, Schätzung, Zuschläge, Vollstreckung
 - [x] Prognosen und Auswertungen auf dem PC
+- [x] Kundenverhandlungen mit Aufträgen, Rechnungen und Forderungsausfall
+- [x] TV-Pitch „Kapitalrunde“ mit Investoren, Due Diligence und Kapitalerhöhung
 
 Als Nächstes: Mitarbeiter und Lohnabrechnung (Sozialversicherung, Lohnsteuer), Geschäftsführergehalt und Gewinnausschüttung, Buchung in die doppelte Buchführung, Familie und Investoren, Betriebsprüfung, Insolvenz.
 

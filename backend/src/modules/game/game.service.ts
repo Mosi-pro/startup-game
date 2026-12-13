@@ -1,6 +1,10 @@
 import {
   INDUSTRIES,
   REGIONS,
+  demandBoostFactor,
+  type CustomerDealDto,
+  type PlayerOffer,
+  type TvPitchDto,
   type BankTxDto,
   type CaseDto,
   type CatalogDto,
@@ -21,6 +25,8 @@ import { LEGAL_FORM_COSTS, foundCompany, submitCase } from '../../game/economy/c
 import { computeFiling, payLiability, submitFiling, type WorldCtx } from '../../game/economy/taxes.js';
 import { moveBusiness, movePrivate, tryDebitBusiness, tryDebitPrivate } from '../../game/economy/core.js';
 import type { Company } from '../../generated/prisma/client.js';
+import * as deals from '../../game/economy/deals.js';
+import * as pitch from '../../game/economy/pitch.js';
 
 /** Weltkontext inkl. aktuellem Spieltag (aus der laufenden Uhr, sonst aus der DB). */
 async function worldCtx(worldId: string): Promise<WorldCtx & { status: string; difficulty: string }> {
@@ -65,6 +71,11 @@ async function ownCompany(memberId: string, tx: Tx | typeof prisma = prisma) {
   return tx.company.findFirst({ where: { ownerMemberId: memberId, status: { in: ['PLANNING', 'FOUNDED', 'ACTIVE', 'INSOLVENT'] } }, orderBy: { createdAt: 'desc' } });
 }
 
+async function currentBoost(c: Company) {
+  const ctx = await worldCtx(c.worldId);
+  return Math.round(demandBoostFactor(c.demandBoostBp, c.demandBoostStartDay, c.demandBoostDays, c.investorDemandBp, ctx.gameDay) * 1000) / 1000;
+}
+
 async function companyDto(c: Company): Promise<CompanyDto> {
   const industry = await prisma.industry.findUniqueOrThrow({ where: { id: c.industryId } });
   const ci = await city(c.headquartersCityId);
@@ -94,6 +105,8 @@ async function companyDto(c: Company): Promise<CompanyDto> {
     prepayIncomeQuarterCents: n(c.prepayIncomeQuarterCents),
     prepayTradeQuarterCents: n(c.prepayTradeQuarterCents),
     lossCarryForwardCents: n(c.lossCarryForwardCents),
+    demandBoostFactor: await currentBoost(c),
+    demandBoostUntilDay: c.demandBoostStartDay != null && c.demandBoostBp > 0 ? c.demandBoostStartDay + c.demandBoostDays - 1 : null,
     market: {
       grossMarginBp: industry.grossMarginBp,
       regulation: industry.regulation,
@@ -117,6 +130,12 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     prisma.taxLiability.findMany({ where: { memberId: m.id, status: 'OPEN' }, select: { amountCents: true, paidCents: true, dueGameDay: true } }),
   ]);
   const openFilings = await prisma.taxFiling.count({ where: { memberId: m.id, status: 'OPEN', dueGameDay: { lte: ctx.gameDay + 14 } } });
+  const [openDealRequests, activeOrders, lastPitch] = await Promise.all([
+    prisma.customerDeal.count({ where: { memberId: m.id, status: 'OPEN', expiresGameDay: { gte: ctx.gameDay } } }),
+    prisma.customerDeal.count({ where: { memberId: m.id, status: 'ACTIVE' } }),
+    company ? prisma.tvPitch.findFirst({ where: { companyId: company.id }, orderBy: { createdAt: 'desc' } }) : null,
+  ]);
+  const pitchAction = !!lastPitch && (lastPitch.status === 'IN_SHOW' || (lastPitch.status === 'INVITED' && lastPitch.recordingGameDay != null && ctx.gameDay >= lastPitch.recordingGameDay));
   return {
     gameDay: ctx.gameDay,
     gameStartDate: ctx.gameStartDate,
@@ -131,6 +150,9 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     openFilings,
     openLiabilitiesCents: liabilities.reduce((a, l) => a + n(l.amountCents) - n(l.paidCents), 0),
     overdueLiabilities: liabilities.filter((l) => l.dueGameDay < ctx.gameDay).length,
+    openDealRequests,
+    activeOrders,
+    pitchAction,
   };
 }
 
@@ -298,4 +320,91 @@ export async function monthStats(worldId: string, userId: string): Promise<Month
     endBalanceCents: n(r.endBalanceCents),
     reputation: r.reputation,
   }));
+}
+
+// ---------------- Kundenaufträge ----------------
+
+async function requireCompany(memberId: string, tx: Tx | typeof prisma = prisma) {
+  const c = await ownCompany(memberId, tx);
+  if (!c) throw notFound('Du hast noch kein Unternehmen.');
+  return c;
+}
+
+export async function listDeals(worldId: string, userId: string): Promise<CustomerDealDto[]> {
+  const m = await member(worldId, userId);
+  const c = await requireCompany(m.id);
+  const ctx = await worldCtx(worldId);
+  const industry = await prisma.industry.findUniqueOrThrow({ where: { id: c.industryId }, select: { grossMarginBp: true } });
+  const [current, closed] = await Promise.all([
+    prisma.customerDeal.findMany({ where: { companyId: c.id, status: { in: ['OPEN', 'ACTIVE', 'INVOICED'] } }, orderBy: { createdGameDay: 'desc' } }),
+    prisma.customerDeal.findMany({ where: { companyId: c.id, status: { in: ['DECLINED', 'LOST', 'EXPIRED', 'PAID', 'DEFAULTED'] } }, orderBy: { updatedAt: 'desc' }, take: 25 }),
+  ]);
+  return [...current, ...closed].map((d) => deals.dealDto(d, c, industry.grossMarginBp, ctx.gameDay));
+}
+
+export async function dealOffer(worldId: string, userId: string, dealId: string, offer: PlayerOffer) {
+  const m = await member(worldId, userId);
+  return act(worldId, (tx, ctx) => deals.negotiateDeal(tx, ctx, m.id, dealId, offer));
+}
+export async function dealAccept(worldId: string, userId: string, dealId: string, deliveryDays?: number) {
+  const m = await member(worldId, userId);
+  return act(worldId, (tx, ctx) => deals.acceptDeal(tx, ctx, m.id, dealId, deliveryDays));
+}
+export async function dealDecline(worldId: string, userId: string, dealId: string) {
+  const m = await member(worldId, userId);
+  return act(worldId, (tx, ctx) => deals.declineDeal(tx, ctx, m.id, dealId));
+}
+export async function dealCreditCheck(worldId: string, userId: string, dealId: string) {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => deals.creditCheck(tx, ctx, m.id, dealId, await requireCompany(m.id, tx)));
+}
+
+// ---------------- TV-Pitch ----------------
+
+export async function getPitch(worldId: string, userId: string): Promise<TvPitchDto> {
+  const m = await member(worldId, userId);
+  const c = await requireCompany(m.id);
+  const ctx = await worldCtx(worldId);
+  return prisma.$transaction(async (tx) => {
+    const p = await pitch.currentPitch(tx, c.id);
+    const metrics = c.status === 'ACTIVE' ? await pitch.pitchMetrics(tx, ctx, c) : null;
+    const held = await tx.shareholding.aggregate({ where: { companyId: c.id, holderType: 'INVESTOR' }, _sum: { shares: true } });
+    return pitch.pitchDto(p, c, ctx.gameDay, metrics, held._sum.shares ?? 0);
+  });
+}
+
+type PitchAction =
+  | { type: 'apply' }
+  | { type: 'prepare'; askCents: number; askStakeBp: number }
+  | { type: 'start' }
+  | { type: 'answer'; questionId: string; optionId: string }
+  | { type: 'counter'; investorKey: string; askCents: number; askStakeBp: number }
+  | { type: 'accept'; investorKey: string }
+  | { type: 'leave' };
+
+export async function pitchAction(worldId: string, userId: string, a: PitchAction): Promise<string | undefined> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    switch (a.type) {
+      case 'apply':
+        return pitch.applyForShow(tx, ctx, m.id, c);
+      case 'prepare':
+        return pitch.preparePitch(tx, ctx, c, a.askCents, a.askStakeBp);
+      case 'start':
+        await pitch.startShow(tx, ctx, c);
+        return undefined;
+      case 'answer':
+        await pitch.answerQuestion(tx, c, a.questionId, a.optionId);
+        return undefined;
+      case 'counter':
+        return pitch.counterOffer(tx, c, a.investorKey, a.askCents, a.askStakeBp);
+      case 'accept':
+        await pitch.acceptInvestor(tx, ctx, m.id, c, a.investorKey);
+        return undefined;
+      case 'leave':
+        await pitch.leaveShow(tx, c);
+        return undefined;
+    }
+  });
 }

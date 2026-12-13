@@ -21,6 +21,10 @@ export interface MarketInput {
   competitors: number;
   /** 0 = Sonntag … 6 = Samstag */
   weekday: number;
+  /** Nachfragefaktor aus TV-Effekt und Investoren-Netzwerk (Standard 1) */
+  boostFactor?: number;
+  /** Anteil der Kapazität, der für Laufkundschaft frei ist (Rest: Großaufträge) */
+  capacityFactor?: number;
 }
 
 export function referencePriceCents(industryId: string, purchasingPower = 100) {
@@ -55,7 +59,7 @@ export function unitCostCents(industryId: string, grossMarginBp: number) {
   return Math.round(((industryEconomics(industryId).ticketCents * (10000 - grossMarginBp)) / 10000) * share);
 }
 
-function weekdayFactor(weekend: 'closed' | 'normal' | 'peak', weekday: number) {
+export function weekdayFactor(weekend: 'closed' | 'normal' | 'peak', weekday: number) {
   const isWeekend = weekday === 0 || weekday === 6;
   if (!isWeekend) return weekend === 'peak' ? 0.9 : 1;
   return weekend === 'closed' ? 0 : weekend === 'peak' ? 1.45 : 0.8;
@@ -82,6 +86,7 @@ export function expectedDemand(m: MarketInput): number {
   const reputation = 0.5 + Math.max(0, Math.min(1000, m.reputation)) / 1000;
   const competition = 1 / (1 + 0.35 * Math.max(0, m.competitors));
   return (
+    (m.boostFactor ?? 1) *
     cap * 0.95 * marketSize * awareness(m.industryId, m.marketingMonthlyCents) * reputation * priceEffect(m.industryId, m.priceCents, m.purchasingPower) * competition * weekdayFactor(e.weekend, m.weekday)
   );
 }
@@ -107,7 +112,7 @@ export function simulateBusinessDay(m: MarketInput, seedKey: string, gameDay: nu
   const demand = expectedDemand(m) * noise;
   const demandUnits = stochasticRound(demand, rng());
   const cap = capacityPerDay(m.industryId);
-  const capToday = stochasticRound(cap * (0.9 + rng() * 0.2), rng());
+  const capToday = stochasticRound(cap * Math.max(0, m.capacityFactor ?? 1) * (0.9 + rng() * 0.2), rng());
   const units = Math.min(demandUnits, capToday);
   const lostUnits = demandUnits - units;
   const ref = referencePriceCents(m.industryId, m.purchasingPower);

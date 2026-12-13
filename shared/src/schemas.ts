@@ -102,3 +102,24 @@ export const caseSubmitSchema = z.object({
   expectedProfitCents: z.number().int().min(-1_000_000_000).max(10_000_000_000).optional(),
   kleinunternehmer: z.boolean().optional(),
 });
+
+// ---------------- Kundenaufträge ----------------
+export const dealOfferSchema = z.object({
+  unitPriceCents: z.number().int().min(1).max(100_000_000_00),
+  paymentDays: z.number().int().refine((v) => [0, 14, 30, 45, 60, 90].includes(v), 'Ungültiges Zahlungsziel.'),
+  deliveryDays: z.number().int().min(1).max(365),
+});
+export const dealAcceptSchema = z.object({ deliveryDays: z.number().int().min(1).max(365).optional() });
+
+// ---------------- TV-Pitch ----------------
+export const pitchPrepareSchema = z.object({
+  askCents: z.number().int().min(1_000_000, 'Mindestens 10.000 €.').max(200_000_000, 'Höchstens 2.000.000 €.'),
+  askStakeBp: z.number().int().min(250, 'Mindestens 2,5 %.').max(5000, 'Höchstens 50 %.'),
+});
+export const pitchAnswerSchema = z.object({ questionId: z.string().min(1).max(40), optionId: z.string().min(1).max(10) });
+export const pitchCounterSchema = z.object({
+  investorKey: z.string().min(1).max(40),
+  askCents: z.number().int().min(1_000_000).max(200_000_000),
+  askStakeBp: z.number().int().min(250).max(5000),
+});
+export const pitchInvestorSchema = z.object({ investorKey: z.string().min(1).max(40) });

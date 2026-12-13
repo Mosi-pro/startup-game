@@ -23,15 +23,22 @@ export function applySqliteMigrations(dbFile: string, migrationsDir: string): st
     for (const name of names) {
       if (done.has(name)) continue;
       const sql = readFileSync(join(migrationsDir, name, 'migration.sql'), 'utf8');
+      // Fremdschlüssel während der Migration aus: Ein Tabellen-Neuaufbau (DROP TABLE) darf keine
+      // ON-DELETE-CASCADE-Aktionen auslösen und so Spielstände löschen. Geht nur außerhalb einer Transaktion.
+      db.exec('PRAGMA foreign_keys = OFF');
       db.exec('BEGIN');
       try {
         db.exec(sql);
+        const broken = db.prepare('PRAGMA foreign_key_check').all();
+        if (broken.length > 0) throw new Error(`Fremdschlüssel verletzt (${broken.length} Zeilen)`);
         db.prepare('INSERT INTO _app_migrations (name, appliedAt) VALUES (?, ?)').run(name, new Date().toISOString());
         db.exec('COMMIT');
         applied.push(name);
       } catch (e) {
         db.exec('ROLLBACK');
         throw new Error(`Migration ${name} fehlgeschlagen: ${(e as Error).message}`);
+      } finally {
+        db.exec('PRAGMA foreign_keys = ON');
       }
     }
   } finally {
