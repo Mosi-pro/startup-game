@@ -2,6 +2,8 @@ import { Router } from 'express';
 import {
   caseSubmitSchema,
   discountSchema,
+  inventorySettingsSchema,
+  purchaseOrderSchema,
   domainSchema,
   interviewSchema,
   jobOfferSchema,
@@ -212,3 +214,20 @@ for (const action of ['cancel', 'accept', 'minderung', 'fix'] as const) {
     res.json({ message: await svc.buildAction(req.params.id, uid(req), { type: action, projectId: req.params.iid }) });
   });
 }
+
+// ---------------- Einkauf & Lager ----------------
+gameRouter.get<P>('/inventory', async (req, res) => {
+  res.json(await svc.getInventory(req.params.id, uid(req)));
+});
+gameRouter.post<P>('/inventory/orders', async (req, res) => {
+  res.json({ message: await svc.inventoryAction(req.params.id, uid(req), { type: 'order', ...parseBody(purchaseOrderSchema, req.body) }) });
+});
+gameRouter.post<I>('/inventory/orders/:iid/cancel', async (req, res) => {
+  res.json({ message: await svc.inventoryAction(req.params.id, uid(req), { type: 'cancel', id: req.params.iid }) });
+});
+gameRouter.post<I>('/inventory/orders/:iid/pay', async (req, res) => {
+  res.json({ message: await svc.inventoryAction(req.params.id, uid(req), { type: 'pay', id: req.params.iid }) });
+});
+gameRouter.post<P>('/inventory/settings', async (req, res) => {
+  res.json({ message: await svc.inventoryAction(req.params.id, uid(req), { type: 'settings', ...parseBody(inventorySettingsSchema, req.body) }) });
+});

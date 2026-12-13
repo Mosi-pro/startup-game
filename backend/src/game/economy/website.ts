@@ -31,6 +31,7 @@ import type { Company, Website } from '../../generated/prisma/client.js';
 import { badRequest, conflict } from '../../http/errors.js';
 import { addStat, eur, gameDate, moveBusiness, n, sendLetter, tryDebitBusiness } from './core.js';
 import type { WorldCtx } from './taxes.js';
+import { takeStock, type StockSession } from './inventory.js';
 
 export const asConfig = (w: Pick<Website, 'config'>): WebsiteConfig => w.config as unknown as WebsiteConfig;
 
@@ -104,7 +105,7 @@ export async function runShopDay(
   ctx: WorldCtx,
   c: Company & { grossMarginBp: number },
   w: Website,
-  p: { freeCapacity: number; purchasingPower: number; awareness: number; boostFactor: number; returnReduction: number },
+  p: { freeCapacity: number; purchasingPower: number; awareness: number; boostFactor: number; returnReduction: number; stock?: StockSession },
 ): Promise<number> {
   const cfg = asConfig(w);
   if (!w.published || !cfg.shop.enabled || !c.ownerMemberId || n(c.priceCents) <= 0) return 0;
@@ -113,7 +114,14 @@ export async function runShopDay(
   const raw = expected * (0.65 + rng() * 0.7);
   const demand = Math.floor(raw) + (rng() < raw - Math.floor(raw) ? 1 : 0);
   const visits = Math.round(Math.max(demand, expected) * (40 + rng() * 30) + w.score * 2);
-  const orders = Math.min(demand, Math.max(0, Math.floor(p.freeCapacity)));
+  let orders = Math.min(demand, Math.max(0, Math.floor(p.freeCapacity)));
+  if (p.stock?.stocked) {
+    const avail = Math.max(0, p.stock.available - p.stock.used);
+    if (orders > avail) {
+      p.stock.shortage += orders - avail;
+      orders = avail;
+    }
+  }
   const lost = demand - orders;
   const date = gameDate(ctx.gameStartDate, ctx.gameDay);
   if (orders === 0) {
@@ -138,7 +146,12 @@ export async function runShopDay(
   const fees = paymentFeeCents(cfg.shop.payments, Math.round(price * (1 + vatRate / 10000)) + shippingCharged) * orders;
   const unitCost = unitCostCents(c.industryId, c.grossMarginBp);
   // Retouren: Ware kommt zurück, 80 % sind wieder verkaufsfähig
-  const cogs = kept * unitCost + Math.round(returns * unitCost * 0.2);
+  let cogs = kept * unitCost + Math.round(returns * unitCost * 0.2);
+  if (p.stock?.stocked) {
+    // Ware kommt aus dem Lager; 80 % der Retouren gehen zurück ins Lager
+    takeStock(p.stock, kept + Math.round(returns * 0.2));
+    cogs = 0;
+  }
   const inputRate = eco.vatRateBp === 700 ? 700 : 1900;
   const vatOnCogs = Math.round((cogs * inputRate) / 10000);
   const shipCost = physical ? orders * SHIPPING_COST_NET_CENTS + returns * RETURN_SHIPPING_NET_CENTS : 0;

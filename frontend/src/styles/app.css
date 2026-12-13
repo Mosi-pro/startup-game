@@ -627,3 +627,11 @@ input[type='range'] { padding: 0; box-shadow: none; border: none; accent-color: 
 .site--calm .site__hero { grid-template-columns: 1fr 0.8fr; }
 @media (max-width: 1200px) { .webbuilder { grid-template-columns: 1fr; } .webbuilder__preview { position: static; } }
 .webbuilder input[type="color"] { height: 38px; padding: 3px; cursor: pointer; }
+
+/* ---------------- Einkauf & Lager, Hinweise ---------------- */
+.table tr.is-selected td { background: var(--brand-soft); }
+.timectl__brake { font-size: 12px; padding: 0 10px; }
+.toasts { position: fixed; right: 18px; top: 66px; z-index: 60; display: flex; flex-direction: column; gap: 8px; max-width: 420px; }
+.toast { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; background: #111827; color: #fff; border-radius: var(--radius); box-shadow: 0 8px 24px rgba(0,0,0,.18); font-size: 13.5px; animation: toast-in .2s ease-out; }
+.toast .btn { color: #fff; }
+@keyframes toast-in { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }

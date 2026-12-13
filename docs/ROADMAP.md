@@ -45,6 +45,8 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] Team & Personal: Stellenanzeigen, Bewerbungsgespräche, Einstellung, Lohnabrechnung, Betriebsnummer, Berufsgenossenschaft, Kündigung
 - [x] Website-Baukasten mit Live-Vorschau, Domain, Hosting, Onlineshop und Abmahnrisiko
 - [x] Gewerbeflächen mieten, Handwerkerangebote für Renovierung/Umbau/Erweiterung/Ausstattung, Bauantrag, Bauabnahme
+- [x] Einkauf & Lager: Lieferantenvergleich, Bestellungen, Lieferverzug, Eingangsrechnungen, Mahnungen, Nachbestellautomatik, Verderb, Inventur
+- [x] Auto-Bremse: Zeitraffer hält bei wichtigen Ereignissen an
 
 Als Nächstes: Mitarbeiter und Lohnabrechnung (Sozialversicherung, Lohnsteuer), Geschäftsführergehalt und Gewinnausschüttung, Buchung in die doppelte Buchführung, Familie und Investoren, Betriebsprüfung, Insolvenz.
 

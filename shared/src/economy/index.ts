@@ -9,3 +9,4 @@ export * from './pitch.js';
 export * from './team.js';
 export * from './build.js';
 export * from './web.js';
+export * from './inventory.js';

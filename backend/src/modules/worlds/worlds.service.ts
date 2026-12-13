@@ -60,6 +60,7 @@ export function toSummary(w: WorldWithOwner, myRole: WorldMemberRole | null): Wo
     memberCount: w._count.members,
     owner: w.owner,
     myRole,
+    autoSlowdown: w.autoSlowdown,
     clock: running ?? clockStateFromRow(w),
     createdAt: w.createdAt.toISOString(),
   };
@@ -253,6 +254,12 @@ export async function setWorldTimeScale(auth: AuthContext, worldId: string, time
     'world.time_scale',
     timeScale === 1 ? 'Die Spielzeit läuft wieder in normaler Geschwindigkeit.' : `Zeitraffer aktiviert: Die Spielzeit läuft ${timeScale}-mal so schnell.`,
   );
+  bus.emit('worldUpdated', worldId);
+}
+
+export async function setAutoSlowdown(auth: AuthContext, worldId: string, autoSlowdown: boolean) {
+  await requireWorldManager(auth, worldId);
+  await prisma.world.update({ where: { id: worldId }, data: { autoSlowdown } });
   bus.emit('worldUpdated', worldId);
 }
 

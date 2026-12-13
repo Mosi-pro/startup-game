@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { gameDayToDate, type CatalogDto, type GameStateDto, type WorldClockState, type WorldDetailDto } from '@startup-sim/shared';
+import { gameDayToDate, type CatalogDto, type GameStateDto, type WorldClockState, type WorldDetailDto, type WorldEventDto } from '@startup-sim/shared';
 import { api, ApiError } from '../api/client';
 import { useWorldRealtime } from '../state/useWorldClock';
 
@@ -9,6 +9,8 @@ interface GameCtx {
   clock: WorldClockState | null;
   connected: boolean;
   online: string[];
+  /** Live-Ereignisse der Welt (neueste zuerst) */
+  liveEvents: WorldEventDto[];
   state: GameStateDto;
   catalog: CatalogDto | null;
   /** Erhöht sich bei jedem neuen Spieltag – Seiten laden damit ihre Daten neu */
@@ -112,6 +114,7 @@ export function GameProvider({ worldId, children, fallback }: { worldId: string;
       clock: rt.clock ?? world.clock,
       connected: rt.connected,
       online: rt.online,
+      liveEvents: rt.liveEvents,
       state,
       catalog,
       dayTick,
@@ -119,7 +122,7 @@ export function GameProvider({ worldId, children, fallback }: { worldId: string;
       reloadWorld,
       dayLabel: (d) => (d == null ? '–' : fmt.format(gameDayToDate(state.gameStartDate, d))),
     };
-  }, [world, state, catalog, dayTick, reload, reloadWorld, rt.clock, rt.connected, rt.online, worldId]);
+  }, [world, state, catalog, dayTick, reload, reloadWorld, rt.clock, rt.connected, rt.online, rt.liveEvents, worldId]);
 
   if (error && !state) return <>{fallback({ kind: 'error', ...error })}</>;
   if (!value) return <>{fallback({ kind: 'loading' })}</>;

@@ -182,3 +182,13 @@ export const projectCreateSchema = z.object({
   contractors: z.number().int().min(1).max(5),
 });
 export const discountSchema = z.object({ bp: z.number().int().min(100).max(2000) });
+
+// ---------------- Einkauf & Lager ----------------
+export const purchaseOrderSchema = z.object({ supplierKey: z.string().min(1).max(8), units: z.number().int().min(1).max(1_000_000) });
+export const inventorySettingsSchema = z.object({
+  autoReorder: z.boolean(),
+  reorderPoint: z.number().int().min(0).max(1_000_000),
+  reorderQty: z.number().int().min(0).max(1_000_000),
+  supplierKey: z.string().min(1).max(8),
+});
+export const autoSlowdownSchema = z.object({ autoSlowdown: z.boolean() });

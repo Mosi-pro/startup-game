@@ -226,7 +226,8 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
       while (day < r.currentGameDay) {
         const target = Math.min(day + DAYS_PER_TRANSACTION, r.currentGameDay);
         const isLast = target === r.currentGameDay;
-        await this.processDays(e, day, target, isLast ? r.dayProgressMs : 0, now);
+        const slowedAt = await this.processDays(e, day, target, isLast ? r.dayProgressMs : 0, now);
+        if (slowedAt != null) break;
         day = target;
       }
       this.emitClock(e);
@@ -236,8 +237,10 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
     }
   }
 
-  private async processDays(e: ClockEntry, fromDay: number, toDay: number, progressMs: number, now: number) {
+  /** Verarbeitet Spieltage. Gibt den Spieltag zurück, an dem die Auto-Bremse gegriffen hat. */
+  private async processDays(e: ClockEntry, fromDay: number, toDay: number, progressMs: number, now: number): Promise<number | null> {
     const createdEvents: WorldEventDto[] = [];
+    let slowedAt: number | null = null;
     await prisma.$transaction(
       async (tx) => {
         const upd = await tx.world.updateMany({
@@ -258,22 +261,30 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
             });
             createdEvents.push({ id: row.id, gameDay: d, type: row.type, message: row.message, createdAt: row.createdAt.toISOString() });
           }
+          // Auto-Bremse: nach einem wichtigen Ereignis auf x1 zurück und hier anhalten
+          if (e.timeScale > 1 && evs.some((ev) => ev.data?.important === true)) {
+            await tx.world.update({ where: { id: e.id }, data: { timeScale: 1, currentGameDay: d, dayProgressMs: 0 } });
+            slowedAt = d;
+            break;
+          }
         }
       },
       { timeout: 30_000 },
     ).catch(async (err) => {
       if (err instanceof ClockConflictError) {
+        slowedAt = null;
         logger.warn({ worldId: e.id }, 'Spielzeit-Konflikt erkannt – Zustand wird neu geladen');
         await this.reload(e);
         return;
       }
       throw err;
     });
+    if (slowedAt != null) e.timeScale = 1;
     // Nach dem Commit (oder Konflikt-Reload) In-Memory-Zustand aus der DB übernehmen
     const fresh = await prisma.world.findUnique({ where: { id: e.id }, select: { clockVersion: true, currentGameDay: true, dayProgressMs: true, status: true } });
     if (!fresh || fresh.status !== 'ACTIVE') {
       this.entries.delete(e.id);
-      return;
+      return slowedAt;
     }
     e.clockVersion = fresh.clockVersion;
     e.currentGameDay = fresh.currentGameDay;
@@ -281,6 +292,7 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
     e.lastTickAt = now;
     e.lastPersistAt = now;
     for (const ev of createdEvents) this.emit('event', e.id, ev);
+    return slowedAt;
   }
 
   private async persistProgress(e: ClockEntry, now: number) {

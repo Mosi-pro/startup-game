@@ -45,6 +45,10 @@ export function Cockpit() {
   if (g.state.pitchAction) tasks.push({ key: 'pitch', title: 'Drehtag „Kapitalrunde“', detail: 'Die Investoren warten im Studio', due: today, to: `${base}/tv-pitch`, tone: 'warn' });
   if (g.state.openDealRequests > 0)
     tasks.push({ key: 'deals', title: `${g.state.openDealRequests} Kundenanfrage${g.state.openDealRequests > 1 ? 'n' : ''}`, detail: 'Verhandeln, annehmen oder absagen', due: null, to: `${base}/auftraege`, tone: 'info' });
+  if (g.state.stockAlert)
+    tasks.push({ key: 'stock', title: g.state.stockAlert === 'EMPTY' ? 'Lager leer' : 'Bestand knapp', detail: g.state.stockAlert === 'EMPTY' ? 'Ohne Ware keine Verkäufe – jetzt nachbestellen' : 'Meldebestand erreicht, Nachschub prüfen', due: null, to: `${base}/lager`, tone: g.state.stockAlert === 'EMPTY' ? 'danger' : 'warn' });
+  if (g.state.overdueSupplierInvoices > 0)
+    tasks.push({ key: 'supinv', title: `${g.state.overdueSupplierInvoices} überfällige Lieferantenrechnung(en)`, detail: 'Sonst droht ein Lieferstopp', due: null, to: `${base}/lager`, tone: 'danger' });
   if (g.state.newApplicants > 0)
     tasks.push({ key: 'applicants', title: `${g.state.newApplicants} neue Bewerbung${g.state.newApplicants > 1 ? 'en' : ''}`, detail: 'Gute Leute warten nicht lange', due: null, to: `${base}/team`, tone: 'info' });
   if (g.state.projectActions > 0)

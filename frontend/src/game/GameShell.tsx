@@ -1,6 +1,6 @@
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { currentGameDateTime, formatGameTime, TIME_SCALES, type WorldClockState } from '@startup-sim/shared';
-import { useEffect, useState } from 'react';
+import { currentGameDateTime, formatGameTime, TIME_SCALES, usesInventory, type WorldClockState } from '@startup-sim/shared';
+import { useEffect, useRef, useState } from 'react';
 import { GameProvider, useGame, type LoadResult } from './GameContext';
 import { Money } from './widgets';
 import { api } from '../api/client';
@@ -20,6 +20,7 @@ import { TvPitch } from './pages/TvPitch';
 import { Team } from './pages/Team';
 import { Website } from './pages/Website';
 import { Build } from './pages/Build';
+import { Inventory } from './pages/Inventory';
 import { WorldPage } from '../pages/WorldPage';
 
 const LEGAL_SHORT: Record<string, string> = { EINZELUNTERNEHMEN: 'Einzelunternehmen', UG: 'UG (haftungsbeschränkt)', GMBH: 'GmbH' };
@@ -98,7 +99,47 @@ function TimeControl() {
           x{s}
         </button>
       ))}
+      <button
+        type="button"
+        className={`timectl__btn timectl__brake ${g.world.autoSlowdown ? 'is-active' : ''}`}
+        disabled={busy}
+        title={g.world.autoSlowdown ? 'Auto-Bremse an: Bei Post vom Amt, Mahnungen, Kundenanfragen oder Bewerbungen schaltet der Zeitraffer auf x1' : 'Auto-Bremse aus'}
+        onClick={() => void run(() => api('PATCH', `/worlds/${g.worldId}/auto-slowdown`, { autoSlowdown: !g.world.autoSlowdown }))}
+      >
+        Auto-Bremse {g.world.autoSlowdown ? 'an' : 'aus'}
+      </button>
       {error && <span className="timectl__err">{error}</span>}
+    </div>
+  );
+}
+
+/** Hinweise bei wichtigen Ereignissen (z. B. wenn die Auto-Bremse den Zeitraffer stoppt). */
+function Toasts() {
+  const g = useGame();
+  const [shown, setShown] = useState<{ id: string; text: string }[]>([]);
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    const fresh = g.liveEvents.filter((e) => e.type === 'alert.slowdown' && !seen.current.has(e.id));
+    if (fresh.length === 0) return;
+    for (const e of fresh) seen.current.add(e.id);
+    setShown((s) => [...fresh.map((e) => ({ id: e.id, text: e.message })), ...s].slice(0, 3));
+  }, [g.liveEvents]);
+  useEffect(() => {
+    if (shown.length === 0) return;
+    const t = setTimeout(() => setShown((s) => s.slice(0, -1)), 9000);
+    return () => clearTimeout(t);
+  }, [shown]);
+  if (shown.length === 0) return null;
+  return (
+    <div className="toasts" role="status" aria-live="polite">
+      {shown.map((t) => (
+        <div key={t.id} className="toast">
+          <span>{t.text}</span>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShown((s) => s.filter((x) => x.id !== t.id))} aria-label="Hinweis schließen">
+            ×
+          </button>
+        </div>
+      ))}
     </div>
   );
 }
@@ -146,6 +187,7 @@ function Shell() {
           <NavItem to={base} end label="Cockpit" />
           {c ? <NavItem to={`${base}/betrieb`} label="Betrieb & Preise" /> : <NavItem to={`${base}/gruendung`} label="Unternehmen gründen" />}
           {c && <NavItem to={`${base}/auftraege`} label="Kunden & Aufträge" badge={g.state.openDealRequests || undefined} />}
+          {c && usesInventory(c.industryId) && <NavItem to={`${base}/lager`} label="Einkauf & Lager" badge={(g.state.stockAlert ? 1 : 0) + g.state.overdueSupplierInvoices || undefined} />}
           {c && <NavItem to={`${base}/team`} label="Team & Personal" badge={g.state.newApplicants || undefined} />}
           {c && <NavItem to={`${base}/website`} label="Website & Shop" />}
           {c && <NavItem to={`${base}/standort`} label="Standort & Bau" badge={g.state.projectActions || undefined} />}
@@ -195,6 +237,7 @@ function Shell() {
             Post{g.state.unreadLetters ? ` (${g.state.unreadLetters})` : ''}
           </Link>
         </header>
+        <Toasts />
         {g.world.status !== 'ACTIVE' && <div className="banner">Diese Welt ist {g.world.status === 'PAUSED' ? 'pausiert' : 'archiviert'} – die Spielzeit steht still.</div>}
         <main className="gcontent">
           <Routes>
@@ -207,6 +250,7 @@ function Shell() {
             <Route path="post" element={<Mail />} />
             <Route path="auswertungen" element={<Reports />} />
             <Route path="auftraege" element={c ? <Orders /> : <Navigate to={`${base}/gruendung`} replace />} />
+            <Route path="lager" element={c ? <Inventory /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="team" element={c ? <Team /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="website" element={c ? <Website /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="standort" element={c ? <Build /> : <Navigate to={`${base}/gruendung`} replace />} />

@@ -47,6 +47,8 @@ export interface WorldSummaryDto {
   memberCount: number;
   owner: { id: string; username: string; displayName: string };
   myRole: WorldMemberRole | null;
+  /** Zeitraffer bremst bei wichtigen Ereignissen automatisch */
+  autoSlowdown: boolean;
   clock: WorldClockState;
   createdAt: string;
 }

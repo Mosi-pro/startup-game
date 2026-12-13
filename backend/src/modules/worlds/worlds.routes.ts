@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { createInviteSchema, createWorldSchema, joinWorldSchema, updateWorldStatusSchema, updateWorldTimeScaleSchema } from '@startup-sim/shared';
+import { createInviteSchema, createWorldSchema, joinWorldSchema, updateWorldStatusSchema, updateWorldTimeScaleSchema, autoSlowdownSchema } from '@startup-sim/shared';
 import { parseBody } from '../../http/errors.js';
 import { requireAuth } from '../auth/middleware.js';
 import { audit } from '../../audit.js';
@@ -53,6 +53,12 @@ worldsRouter.patch('/:id/time-scale', async (req, res) => {
   const { timeScale } = parseBody(updateWorldTimeScaleSchema, req.body);
   await svc.setWorldTimeScale(req.auth!, req.params.id, timeScale);
   await audit('world.time_scale', { userId: req.auth!.userId, worldId: req.params.id, ip: req.ip, details: { timeScale } });
+  res.json({ ok: true });
+});
+
+worldsRouter.patch('/:id/auto-slowdown', async (req, res) => {
+  const { autoSlowdown } = parseBody(autoSlowdownSchema, req.body);
+  await svc.setAutoSlowdown(req.auth!, req.params.id, autoSlowdown);
   res.json({ ok: true });
 });
 

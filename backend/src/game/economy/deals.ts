@@ -28,6 +28,7 @@ import type { Company, CustomerDeal } from '../../generated/prisma/client.js';
 import { badRequest, conflict, notFound } from '../../http/errors.js';
 import { addStat, eur, fmtDay, gameDate, moveBusiness, n, sendLetter, tryDebitBusiness } from './core.js';
 import type { WorldCtx } from './taxes.js';
+import { takeStock, type StockSession } from './inventory.js';
 
 type DealCompany = Pick<Company, 'id' | 'name' | 'industryId' | 'ownerMemberId' | 'kleinunternehmer' | 'reputation' | 'marketingMonthlyCents' | 'priceCents' | 'status'>;
 
@@ -53,6 +54,7 @@ function capacityToday(c: DealCompany, gameDay: number, weekday: number, capMult
  * den Großaufträge heute belegen (für die Laufkundschaft bleibt der Rest).
  */
 export interface DealDayOpts {
+  stock?: StockSession;
   capMult: number;
   requestFactor: number;
   budgetBonusBp: number;
@@ -76,10 +78,11 @@ export async function runDealsDay(tx: Tx, ctx: WorldCtx, c: DealCompany & { gros
   for (const d of deals.filter((x) => x.status === 'ACTIVE')) {
     if (available <= 0) break;
     const remaining = d.units - d.deliveredUnits;
-    const qty = Math.min(remaining, available);
+    const qty = opts.stock ? takeStock(opts.stock, Math.min(remaining, available)) : Math.min(remaining, available);
     if (qty <= 0) continue;
     available -= qty;
-    const cogs = qty * unitCostCents(c.industryId, c.grossMarginBp);
+    // Mit Warenlager: Wareneinsatz wird beim Lagerabgang gebucht
+    const cogs = opts.stock?.stocked ? 0 : qty * unitCostCents(c.industryId, c.grossMarginBp);
     const deductible = vat.charges;
     const vatOnCogs = Math.round((cogs * vat.inputRateBp) / 10000);
     if (cogs > 0) await moveBusiness(tx, c.id, { ...base, amountCents: -(cogs + vatOnCogs), counterparty: 'Lieferanten', purpose: `Material/Fremdleistung Auftrag ${d.customerName}`, category: 'WARENEINSATZ' });

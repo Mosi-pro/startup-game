@@ -27,6 +27,7 @@ import { runDealsDay } from './deals.js';
 import { runPitchDay } from './pitch.js';
 import { buildingCapacityFactor, runBuildDay, runPremisesMonth } from './build.js';
 import { runMoraleMonth, runPayroll, runTeamDay, teamFor, utilizationOf } from './team.js';
+import { closeStock, openStock, runInventoryDay, runInventoryMonth, takeStock } from './inventory.js';
 import { runAbmahnungCheck, runShopDay, runWebsiteMonth, scoreOf } from './website.js';
 import { createAnnualFilings, ensureVatFilings, processTaxDay, sumStats, type WorldCtx } from './taxes.js';
 
@@ -54,15 +55,38 @@ export async function runEconomyDay(tx: Tx, ctx: WorldCtx): Promise<NewWorldEven
 
   // 4) Finanzamt: Fristen, Bescheide, Lastschriften, Mahnwesen
   await processTaxDay(tx, ctx);
+
+  // 5) Zeitraffer-Bremse: Wichtiges unterbricht den schnellen Vorlauf
+  const alert = await importantToday(tx, ctx);
+  if (alert) events.push(alert);
   return events;
 }
 
+/** Wichtige Vorgänge des Tages (Aufforderungen, Mahnungen, Warnungen, neue Kundenanfragen, Bewerbungen). */
+async function importantToday(tx: Tx, ctx: WorldCtx): Promise<NewWorldEvent | null> {
+  const w = await tx.world.findUnique({ where: { id: ctx.worldId }, select: { timeScale: true, autoSlowdown: true } });
+  if (!w || w.timeScale <= 1 || !w.autoSlowdown) return null;
+  const letter = await tx.letter.findFirst({ where: { worldId: ctx.worldId, gameDay: ctx.gameDay, kind: { in: ['AUFFORDERUNG', 'MAHNUNG', 'WARNUNG'] } }, include: { company: { select: { name: true } } }, orderBy: { createdAt: 'asc' } });
+  let reason: string | null = letter ? `${letter.subject}${letter.company ? ` (${letter.company.name})` : ''}` : null;
+  if (!reason) {
+    const deal = await tx.customerDeal.findFirst({ where: { worldId: ctx.worldId, createdGameDay: ctx.gameDay }, include: { company: { select: { name: true } } } });
+    if (deal) reason = `Neue Kundenanfrage von ${deal.customerName} (${deal.company.name})`;
+  }
+  if (!reason) {
+    const app = await tx.applicant.findFirst({ where: { worldId: ctx.worldId, appliedGameDay: ctx.gameDay }, include: { company: { select: { name: true } } } });
+    if (app) reason = `Neue Bewerbung von ${app.name} (${app.company.name})`;
+  }
+  if (!reason) return null;
+  return { type: 'alert.slowdown', message: `Zeitraffer gebremst: ${reason}`, data: { important: true } };
+}
+
 async function runOpsDay(tx: Tx, ctx: WorldCtx) {
-  const companies = await tx.company.findMany({ where: { worldId: ctx.worldId, status: { in: ['FOUNDED', 'ACTIVE'] }, isNpc: false } });
+  const companies = await tx.company.findMany({ where: { worldId: ctx.worldId, status: { in: ['FOUNDED', 'ACTIVE'] }, isNpc: false }, include: { industry: { select: { grossMarginBp: true } } } });
   for (const c of companies) {
     if (!c.ownerMemberId) continue;
     await runTeamDay(tx, ctx, c);
     await runBuildDay(tx, ctx, c);
+    await runInventoryDay(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp });
   }
 }
 
@@ -100,11 +124,14 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
     const capMult = team.effects.capacityFactor * (1 + c.capacityBonusBp / 10000) * (await buildingCapacityFactor(tx, c.id, ctx.gameDay));
     const marketing = n(c.marketingMonthlyCents) + team.effects.marketingEquivalentCents;
     const boost = demandBoostFactor(c.demandBoostBp, c.demandBoostStartDay, c.demandBoostDays, c.investorDemandBp, ctx.gameDay);
+    // Warenlager: Verkäufe, Shop und Aufträge sind durch den Bestand begrenzt
+    const stock = await openStock(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp });
     // Großaufträge haben Vorrang und belegen Kapazität; der Rest bleibt für Laufkundschaft
     const orderShare = await runDealsDay(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp }, city.name, city.purchasingPower, date.weekday, {
       capMult,
       requestFactor: team.effects.requestFactor * web.requestFactor,
       budgetBonusBp: team.effects.dealBudgetBp,
+      stock,
     });
     const reputationNow = (await tx.company.findUniqueOrThrow({ where: { id: c.id }, select: { reputation: true } })).reputation;
     c.reputation = reputationNow;
@@ -126,6 +153,24 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
       c.id,
       ctx.gameDay,
     );
+    // Lagerbestand begrenzt den Verkauf
+    if (stock.stocked && r.units > 0) {
+      const sold = takeStock(stock, r.units);
+      if (sold < r.units) {
+        const ratio = sold / r.units;
+        r.revenueNetCents = Math.round(r.revenueNetCents * ratio);
+        r.lostUnits += r.units - sold;
+        r.units = sold;
+        r.reputationDelta -= 1;
+      }
+      r.cogsNetCents = 0;
+    }
+    if (stock.stocked && r.units > 0) {
+      // Warenqualität wirkt auf den Ruf
+      const q = seededRng('quality', c.id, ctx.gameDay)();
+      if (stock.quality < 55 && q < 0.2) r.reputationDelta -= 1;
+      else if (stock.quality > 84 && q < 0.12) r.reputationDelta += 1;
+    }
     // Kundenservice stärkt den Ruf
     const service = team.effects.serviceRepPerDay;
     const serviceDelta = service > 0 && seededRng('service', c.id, ctx.gameDay)() < service - Math.floor(service) ? Math.floor(service) + 1 : Math.floor(service);
@@ -144,9 +189,11 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
         awareness: awareness(c.industryId, marketing) * (0.5 + c.reputation / 1000),
         boostFactor: boost,
         returnReduction: Math.min(0.25, service * 0.2),
+        stock,
       });
       await runAbmahnungCheck(tx, ctx, c, site);
     }
+    await closeStock(tx, ctx, c, stock);
     if (r.demandUnits === 0) continue;
 
     // Umsatzsteuer: Kleinunternehmer und steuerfreie Umsätze ohne USt; Vorsteuer nur bei Regelbesteuerung
@@ -239,6 +286,7 @@ async function runMonthStart(tx: Tx, ctx: WorldCtx, events: NewWorldEvent[]) {
     opex += prem.opex + webCost.opex;
     vatIn += prem.vatIn + webCost.vatIn;
     await runPayroll(tx, ctx, c);
+    await runInventoryMonth(tx, c);
     const prevStat = await tx.companyMonthStat.findUnique({ where: { companyId_year_month: { companyId: c.id, year: prev.year, month: prev.month } } });
     const team = await teamFor(tx, c, ctx.gameDay);
     await runMoraleMonth(tx, ctx, c, utilizationOf(prevStat?.demandUnits ?? 0, c.industryId, team.effects.capacityFactor * (1 + c.capacityBonusBp / 10000)));

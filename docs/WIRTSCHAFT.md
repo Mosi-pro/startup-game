@@ -116,3 +116,18 @@ Handelsregister 150 €. Die Ausstrahlung erhöht die Nachfrage für 28 Tage.
 - **Gewerbeflächen**: Jeden Monat fünf Angebote in der Stadt, passend zur Branche (Büro, Laden, Halle, Gastro, Praxis). Beim Einzug: Kaution (3 Kaltmieten), ggf. Makler, erste Miete, Umzug. Vermieter mit USt-Option berechnen 19 % (Vorsteuer abziehbar). Lage wirkt auf die Nachfrage, die Fläche bestimmt die Arbeitsplätze. Kündigung kostet zwei Monatsmieten Ablöse, die Kaution kommt zurück.
 - **Bauprojekte**: Renovierung (sofort Aufwand, Ruf und Lage), Umbau (mehr Arbeitsplätze und Kapazität, Abschreibung 10 Jahre), Erweiterungsbau (mehr Fläche, Baugenehmigung nötig, Abschreibung 33 Jahre), Ausstattung (Kapazität, Abschreibung 7 Jahre).
 - **Ablauf**: Anfrage an 1–5 Betriebe → Angebote kommen nach einigen Tagen (manche sagen ab), jeweils mit Preis, Bauzeit, Zahlungsplan, Gewährleistung und Bindefrist; ein Nachlass kann einmal erfragt werden (zugesagt, teilweise, abgelehnt oder Rückzug). Vergabe → Anzahlung; beim Erweiterungsbau zuerst Bauantrag (Gebühr 0,5 %, 3–6 Wochen, ggf. Unterlagen nachreichen oder Ablehnung mit Erstattung der Anzahlung). Während der Bauzeit sinkt die Kapazität, es kann zu Verzögerungen kommen; bei 50 % wird der Abschlag fällig. Danach Abnahme binnen 14 Tagen: abnehmen, Nachbesserung verlangen oder mit 8 % Minderung abnehmen – ohne Reaktion gilt die Leistung als abgenommen.
+
+## Einkauf & Lager
+
+Betrifft Warenbranchen (Hardware, E-Commerce, Einzelhandel, Großhandel, Konsumgüter, Mode, Maschinenbau, Metall, Kunststoff, Chemie, Lebensmittel, Gastronomie, Medizintechnik). Dienstleister haben kein Lager.
+
+- Je Branche und Stadt vier Lieferanten: Großhändler (14 Tage Ziel), Hersteller (günstig, große Mindestmenge, 30 Tage Ziel), Importeur (sehr günstig, Vorkasse, lange Seefracht, schwankende Qualität), regionaler Händler (teuer, kleine Mengen, Lieferung am nächsten Tag). Mengenrabatt in Stufen.
+- Lieferung: geplanter Termin plus möglicher Verzug (abhängig von der Zuverlässigkeit), gelegentlich Teillieferung mit Rest nach 7 Tagen. Wareneingang mit Brief, Vorsteuer aus der Eingangsrechnung.
+- Zahlung: bei Fälligkeit per Lastschrift, wenn das Konto reicht; sonst Mahnstufen nach 7/14/21 Tagen (je 5 € Gebühr). Mehr als 14 Tage Verzug sperrt den Lieferanten für neue Bestellungen. Storno nur innerhalb von 2 Tagen, bei Vorkasse 10 % Stornogebühr.
+- Verkauf: Laden, Onlineshop und Geschäftskunden-Lieferungen entnehmen Ware; fehlt sie, gehen Verkäufe verloren und der Ruf sinkt. Wareneinsatz wird zum gleitenden Durchschnittspreis gebucht. Warenqualität beeinflusst den Ruf.
+- Automatische Nachbestellung, sobald Bestand plus offene Lieferungen den Meldebestand erreichen.
+- Verderb täglich (Gastronomie 1,5 %, Lebensmittel 0,6 %); Inventur am 1. Januar mit Schwund, gebucht als Wareneinsatz im Dezember.
+
+## Auto-Bremse
+
+Läuft der Zeitraffer (x50–x360) und es kommt eine Mahnung, Aufforderung, Warnung, eine neue Kundenanfrage oder Bewerbung, stoppt die Uhr am Ende dieses Spieltags auf x1. Welt-Besitzer und -Admins können die Bremse in der Zeitleiste abschalten.

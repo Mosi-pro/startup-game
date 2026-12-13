@@ -163,6 +163,8 @@ model World {
   msPerGameDay   Int      @default(600000)
   /// Zeitraffer: Faktor, um den die Spielzeit schneller läuft (1 = normal).
   timeScale      Int      @default(1)
+  /// Zeitraffer automatisch auf x1 bremsen, wenn etwas Wichtiges passiert
+  autoSlowdown   Boolean  @default(true)
   lastTickAt     DateTime @default(now())
   /// Optimistische Sperre: verhindert doppelte Tagesverarbeitung.
   clockVersion   Int      @default(0)
@@ -489,6 +491,8 @@ model Company {
   employees         Employee[]
   website           Website?
   projects          ConstructionProject[]
+  inventory         Inventory?
+  purchaseOrders    PurchaseOrder[]
 
   @@unique([worldId, name])
   @@index([worldId, status])
@@ -2021,4 +2025,59 @@ model ConstructionQuote {
 
   @@index([projectId])
   @@map("construction_quotes")
+}
+
+/// Warenlager eines Unternehmens (nur Branchen mit Ware/Material).
+model Inventory {
+  id                 String  @id @default(cuid())
+  companyId          String  @unique
+  stockUnits         Int     @default(0)
+  /// Lagerwert zu durchschnittlichen Einkaufspreisen (netto)
+  stockValueCents    BigInt  @default(0)
+  /// Durchschnittliche Warenqualität im Lager (0–100)
+  quality            Int     @default(70)
+  autoReorder        Boolean @default(true)
+  reorderPoint       Int     @default(0)
+  reorderQty         Int     @default(0)
+  supplierKey        String  @default("S1") @db.VarChar(8)
+  /// Fehlmengen im laufenden Monat (Kunden ohne Ware)
+  stockoutUnitsMonth Int     @default(0)
+  lastCountYear      Int?
+  createdGameDay     Int     @default(0)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("inventories")
+}
+
+/// Bestellung bei einem Lieferanten.
+model PurchaseOrder {
+  id               String  @id @default(cuid())
+  worldId          String
+  companyId        String
+  supplierKey      String  @db.VarChar(8)
+  supplierName     String  @db.VarChar(80)
+  units            Int
+  deliveredUnits   Int     @default(0)
+  unitCostCents    BigInt
+  netCents         BigInt
+  vatCents         BigInt
+  /// ORDERED, DELIVERED (Rechnung offen), PAID, CANCELLED
+  status           String  @default("ORDERED") @db.VarChar(12)
+  auto             Boolean @default(false)
+  prepaid          Boolean @default(false)
+  orderedGameDay   Int
+  expectedGameDay  Int
+  arrivalGameDay   Int
+  deliveredGameDay Int?
+  dueGameDay       Int?
+  paidGameDay      Int?
+  dunningLevel     Int     @default(0)
+  quality          Int     @default(70)
+  note             String? @db.VarChar(200)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@map("purchase_orders")
 }

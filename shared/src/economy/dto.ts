@@ -76,6 +76,10 @@ export interface GameStateDto {
   /** Bauprojekte, bei denen eine Entscheidung ansteht (Angebote da, Abnahme) */
   projectActions: number;
   websitePublished: boolean;
+  /** Branche mit Warenlager */
+  stocked: boolean;
+  stockAlert: 'EMPTY' | 'LOW' | null;
+  overdueSupplierInvoices: number;
 }
 
 export interface BankTxDto {
@@ -401,4 +405,48 @@ export interface BuildDto {
   projects: ProjectDto[];
   capacityBonusBp: number;
   workplacesBonus: number;
+}
+
+// ---------------------------------------------------------------------------
+// Einkauf & Lager
+// ---------------------------------------------------------------------------
+export interface PurchaseOrderDto {
+  id: string;
+  supplierName: string;
+  units: number;
+  deliveredUnits: number;
+  unitCostCents: number;
+  netCents: number;
+  grossCents: number;
+  status: 'ORDERED' | 'DELIVERED' | 'PAID' | 'CANCELLED';
+  auto: boolean;
+  prepaid: boolean;
+  orderedGameDay: number;
+  expectedGameDay: number;
+  deliveredGameDay: number | null;
+  dueGameDay: number | null;
+  dunningLevel: number;
+}
+
+export interface InventoryDto {
+  stocked: boolean;
+  unitLabel: string;
+  stockUnits: number;
+  stockValueCents: number;
+  quality: number;
+  /** Verkäufe je Tag bei voller Kapazität */
+  perDay: number;
+  coverageDays: number;
+  baseUnitCostCents: number;
+  autoReorder: boolean;
+  reorderPoint: number;
+  reorderQty: number;
+  supplierKey: string;
+  stockoutUnitsMonth: number;
+  suppliers: import('./inventory.js').Supplier[];
+  /** Lieferanten mit Lieferstopp wegen überfälliger Rechnungen */
+  blocked: string[];
+  orders: PurchaseOrderDto[];
+  spoilagePerDay: number;
+  openPayablesCents: number;
 }

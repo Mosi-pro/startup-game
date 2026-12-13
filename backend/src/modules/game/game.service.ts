@@ -15,6 +15,7 @@ import {
   type TeamDto,
   type WebsiteConfig,
   type WebsiteDto,
+  type InventoryDto,
   type CustomerDealDto,
   type PlayerOffer,
   type TvPitchDto,
@@ -43,6 +44,7 @@ import * as pitch from '../../game/economy/pitch.js';
 import * as team from '../../game/economy/team.js';
 import * as web from '../../game/economy/website.js';
 import * as build from '../../game/economy/build.js';
+import * as stock from '../../game/economy/inventory.js';
 
 /** Weltkontext inkl. aktuellem Spieltag (aus der laufenden Uhr, sonst aus der DB). */
 async function worldCtx(worldId: string): Promise<WorldCtx & { status: string; difficulty: string }> {
@@ -173,6 +175,9 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
         prisma.website.findUnique({ where: { companyId: company.id }, select: { published: true } }),
       ])
     : [0, 0, null];
+  const inv = company ? await prisma.inventory.findUnique({ where: { companyId: company.id } }) : null;
+  const overdueInvoices = company ? await prisma.purchaseOrder.count({ where: { companyId: company.id, status: 'DELIVERED', dueGameDay: { lt: ctx.gameDay } } }) : 0;
+  const stockAlert: 'EMPTY' | 'LOW' | null = !inv ? null : inv.stockUnits <= 0 ? 'EMPTY' : inv.stockUnits <= inv.reorderPoint ? 'LOW' : null;
   const pitchAction = !!lastPitch && (lastPitch.status === 'IN_SHOW' || (lastPitch.status === 'INVITED' && lastPitch.recordingGameDay != null && ctx.gameDay >= lastPitch.recordingGameDay));
   return {
     gameDay: ctx.gameDay,
@@ -194,6 +199,9 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     newApplicants,
     projectActions,
     websitePublished: !!site?.published,
+    stocked: !!inv,
+    stockAlert,
+    overdueSupplierInvoices: overdueInvoices,
   };
 }
 
@@ -583,6 +591,40 @@ export async function buildAction(worldId: string, userId: string, a: BuildActio
         return build.acceptProject(tx, ctx, c, a.projectId, 'MINDERUNG');
       case 'fix':
         return build.demandFix(tx, ctx, c, a.projectId);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- Einkauf & Lager
+export async function getInventory(worldId: string, userId: string): Promise<InventoryDto> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    const t = await team.teamFor(tx, c, ctx.gameDay);
+    return stock.inventoryDto(tx, ctx, c, t.effects.capacityFactor * (1 + c.capacityBonusBp / 10000));
+  });
+}
+
+type StockAction =
+  | { type: 'order'; supplierKey: string; units: number }
+  | { type: 'cancel'; id: string }
+  | { type: 'pay'; id: string }
+  | { type: 'settings'; autoReorder: boolean; reorderPoint: number; reorderQty: number; supplierKey: string };
+
+export async function inventoryAction(worldId: string, userId: string, a: StockAction): Promise<string> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    if (c.status !== 'ACTIVE' && c.status !== 'FOUNDED') throw conflict('Erst nach der Gründung möglich.');
+    switch (a.type) {
+      case 'order':
+        return (await stock.placeOrder(tx, ctx, c, a.supplierKey, a.units)).message;
+      case 'cancel':
+        return stock.cancelOrder(tx, ctx, c, a.id);
+      case 'pay':
+        return stock.payInvoice(tx, ctx, c, a.id);
+      case 'settings':
+        return stock.updateSettings(tx, ctx, c, a);
     }
   });
 }
