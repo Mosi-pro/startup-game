@@ -123,3 +123,62 @@ export const pitchCounterSchema = z.object({
   askStakeBp: z.number().int().min(250).max(5000),
 });
 export const pitchInvestorSchema = z.object({ investorKey: z.string().min(1).max(40) });
+
+// ---------------- Personal ----------------
+const roleEnum = z.enum(['FACHKRAFT', 'VERTRIEB', 'MARKETING', 'ENTWICKLUNG', 'SERVICE', 'VERWALTUNG']);
+const contractEnum = z.enum(['VOLLZEIT', 'TEILZEIT', 'MINIJOB']);
+export const jobPostingSchema = z.object({
+  role: roleEnum,
+  contract: contractEnum,
+  channel: z.enum(['ARBEITSAGENTUR', 'JOBPORTAL', 'HEADHUNTER']),
+  salaryCents: z.number().int().min(100_000, 'Mindestens 1.000 € (Vollzeit).').max(5_000_000),
+  title: z.string().trim().min(3).max(120),
+});
+export const interviewSchema = z.object({ questions: z.array(z.enum(['FACH', 'MOTIVATION', 'GEHALT', 'TEAM'])).min(1).max(3) });
+export const jobOfferSchema = z.object({
+  salaryCents: z.number().int().min(100_000).max(5_000_000),
+  contract: contractEnum,
+});
+export const raiseSchema = z.object({ salaryCents: z.number().int().min(10_000).max(5_000_000) });
+
+// ---------------- Website ----------------
+const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Farbe im Format #RRGGBB.');
+const text = (max: number) => z.string().max(max);
+export const websiteConfigSchema = z.object({
+  template: z.enum(['KLAR', 'ATELIER', 'MARKT', 'TECHNIK', 'MANUFAKTUR', 'PRAXIS']),
+  primaryColor: hex,
+  backgroundColor: hex,
+  textColor: hex,
+  font: z.enum(['SANS', 'SERIF', 'ROUNDED', 'MONO']),
+  logoText: text(40),
+  slogan: text(90),
+  heroTitle: text(90),
+  heroText: text(400),
+  ctaLabel: text(30),
+  heroImage: z.enum(['BUERO', 'WERKSTATT', 'LADEN', 'NATUR', 'STADT', 'PRODUKT', 'TEAM', 'ABSTRAKT']),
+  aboutText: text(1200),
+  sections: z.object({ about: z.boolean(), products: z.boolean(), testimonials: z.boolean(), team: z.boolean(), contact: z.boolean(), faq: z.boolean(), blog: z.boolean() }),
+  contact: z.object({ phone: text(40), email: text(80), address: text(120) }),
+  legal: z.object({ impressum: z.boolean(), datenschutz: z.boolean(), cookieBanner: z.boolean(), agb: z.boolean(), widerruf: z.boolean() }),
+  seo: z.object({ title: text(90), description: text(220), keywords: text(200) }),
+  shop: z.object({
+    enabled: z.boolean(),
+    payments: z.array(z.enum(['PAYPAL', 'KREDITKARTE', 'RECHNUNG', 'KLARNA', 'APPLEPAY', 'VORKASSE'])).max(6),
+    shippingCents: z.number().int().min(0).max(5_000),
+    freeShippingFromCents: z.number().int().min(0).max(100_000),
+    deliveryDays: z.number().int().min(1).max(14),
+    products: z.array(z.object({ name: text(60), text: text(200) })).max(6),
+  }),
+});
+export const websiteSaveSchema = z.object({ config: websiteConfigSchema, hosting: z.enum(['START', 'BUSINESS', 'PREMIUM']) });
+export const domainSchema = z.object({ label: z.string().trim().min(3).max(50) });
+
+// ---------------- Standort & Bau ----------------
+export const rentPremisesSchema = z.object({ listingId: z.string().min(1).max(20) });
+export const projectCreateSchema = z.object({
+  type: z.enum(['RENOVIERUNG', 'UMBAU', 'ERWEITERUNG', 'AUSSTATTUNG']),
+  size: z.number().int().min(1).max(5000),
+  standard: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+  contractors: z.number().int().min(1).max(5),
+});
+export const discountSchema = z.object({ bp: z.number().int().min(100).max(2000) });

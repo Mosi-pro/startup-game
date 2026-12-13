@@ -23,6 +23,9 @@ export const AUTHORITY_NAMES: Record<AuthorityType, string> = {
   IHK: 'Industrie- und Handelskammer',
   BANK: 'Hausbank',
   KRANKENKASSE: 'Krankenkasse',
+  ARBEITSAGENTUR: 'Bundesagentur für Arbeit – Betriebsnummern-Service',
+  BERUFSGENOSSENSCHAFT: 'Berufsgenossenschaft',
+  BAUAMT: 'Bauaufsichtsamt',
 };
 
 // ---------------- Stammdaten-Cache (Städte ändern sich nur per Seed) ----------------
@@ -33,6 +36,8 @@ export interface CityInfo {
   purchasingPower: number;
   tradeTaxRate: number;
   tradeRegFeeCents: number;
+  rentIndex: number;
+  wageIndex: number;
 }
 let cityCache: Map<string, CityInfo> | null = null;
 export async function cities(): Promise<Map<string, CityInfo>> {
@@ -118,6 +123,9 @@ export type StatDelta = Partial<{
   units: number;
   demandUnits: number;
   lostUnits: number;
+  personnelCents: number;
+  onlineOrders: number;
+  onlineRevenueNetCents: number;
 }>;
 
 export async function addStat(tx: Tx, companyId: string, year: number, month: number, d: StatDelta) {
@@ -125,7 +133,7 @@ export async function addStat(tx: Tx, companyId: string, year: number, month: nu
   const create: Record<string, bigint | number> = {};
   for (const [k, v] of Object.entries(d)) {
     if (!v) continue;
-    const isInt = k === 'units' || k === 'demandUnits' || k === 'lostUnits';
+    const isInt = k === 'units' || k === 'demandUnits' || k === 'lostUnits' || k === 'onlineOrders';
     inc[k] = { increment: isInt ? v : BigInt(v) };
     create[k] = isInt ? v : BigInt(v);
   }

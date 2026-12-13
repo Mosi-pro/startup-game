@@ -441,6 +441,22 @@ model Company {
   demandBoostStartDay        Int?
   demandBoostDays            Int           @default(0)
   investorDemandBp           Int           @default(0)
+  // --- Standort ---
+  premisesKind               String        @default("HOMEOFFICE") @db.VarChar(12)
+  premisesName               String?       @db.VarChar(120)
+  premisesSqm                Int           @default(0)
+  /// Kaltmiete + Nebenkosten netto je Monat
+  premisesRentCents          BigInt        @default(0)
+  premisesVat                Boolean       @default(false)
+  premisesDepositCents       BigInt        @default(0)
+  premisesLocationBp         Int           @default(0)
+  premisesSinceDay           Int?
+  /// Dauerhafte Kapazitätssteigerung aus Umbau/Ausstattung
+  capacityBonusBp            Int           @default(0)
+  workplacesBonus            Int           @default(0)
+  // --- Arbeitgeber ---
+  employerNumber             String?       @db.VarChar(12)
+  bgRegistered               Boolean       @default(false)
   createdAt                  DateTime      @default(now())
   updatedAt                  DateTime      @updatedAt
 
@@ -468,6 +484,11 @@ model Company {
   investorTxs       InvestorTransaction[]
   deals             CustomerDeal[]
   tvPitches         TvPitch[]
+  jobPostings       JobPosting[]
+  applicants        Applicant[]
+  employees         Employee[]
+  website           Website?
+  projects          ConstructionProject[]
 
   @@unique([worldId, name])
   @@index([worldId, status])
@@ -1426,6 +1447,9 @@ enum AuthorityType {
   IHK
   BANK
   KRANKENKASSE
+  ARBEITSAGENTUR
+  BERUFSGENOSSENSCHAFT
+  BAUAMT
 }
 
 enum CaseStatus {
@@ -1501,6 +1525,7 @@ enum TaxType {
   EST
   KST
   GEWST
+  LOHNSTEUER
 }
 
 enum FilingStatus {
@@ -1625,23 +1650,27 @@ model BankTransaction {
 
 /// Monatskennzahlen je Unternehmen (Grundlage für Auswertungen und Steuern).
 model CompanyMonthStat {
-  id                 String @id @default(cuid())
-  companyId          String
-  year               Int
-  month              Int
-  revenueNetCents    BigInt @default(0)
-  vatOutCents        BigInt @default(0)
-  cogsNetCents       BigInt @default(0)
-  vatInCents         BigInt @default(0)
+  id                    String @id @default(cuid())
+  companyId             String
+  year                  Int
+  month                 Int
+  revenueNetCents       BigInt @default(0)
+  vatOutCents           BigInt @default(0)
+  cogsNetCents          BigInt @default(0)
+  vatInCents            BigInt @default(0)
   /// Betriebliche Fixkosten netto (Konto, Versicherung, Software, Marketing, Gebühren)
-  opexNetCents       BigInt @default(0)
+  opexNetCents          BigInt @default(0)
   /// Nicht abzugsfähige Ausgaben (Steuern, Säumnis-/Verspätungszuschläge, Zwangsgelder)
-  nonDeductibleCents BigInt @default(0)
-  units              Int    @default(0)
-  demandUnits        Int    @default(0)
-  lostUnits          Int    @default(0)
-  endBalanceCents    BigInt @default(0)
-  reputation         Int    @default(0)
+  nonDeductibleCents    BigInt @default(0)
+  units                 Int    @default(0)
+  demandUnits           Int    @default(0)
+  lostUnits             Int    @default(0)
+  endBalanceCents       BigInt @default(0)
+  reputation            Int    @default(0)
+  /// Personalkosten (Brutto + Arbeitgeberanteile), in opexNetCents enthalten
+  personnelCents        BigInt @default(0)
+  onlineOrders          Int    @default(0)
+  onlineRevenueNetCents BigInt @default(0)
 
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
@@ -1769,4 +1798,227 @@ model TvPitch {
   @@index([companyId, status])
   @@index([worldId, status])
   @@map("tv_pitches")
+}
+
+// =====================================================================
+// Personal
+// =====================================================================
+
+enum PostingStatus {
+  OPEN
+  CLOSED
+}
+
+enum ApplicantStatus {
+  NEW
+  INTERVIEWED
+  OFFERED
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum EmployeeStatus {
+  /// Vertrag unterschrieben, Arbeitsbeginn steht bevor
+  UPCOMING
+  ACTIVE
+  /// gekündigt, arbeitet bis zum Ende der Kündigungsfrist
+  NOTICE
+  LEFT
+}
+
+model JobPosting {
+  id              String        @id @default(cuid())
+  worldId         String
+  companyId       String
+  role            String        @db.VarChar(20)
+  contract        String        @db.VarChar(12)
+  title           String        @db.VarChar(120)
+  channel         String        @db.VarChar(20)
+  /// Angebotenes Vollzeit-Monatsgehalt brutto
+  salaryCents     BigInt
+  status          PostingStatus @default(OPEN)
+  createdGameDay  Int
+  closesGameDay   Int
+  applicantsCount Int           @default(0)
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  applicants Applicant[]
+
+  @@index([worldId, status])
+  @@index([companyId, status])
+  @@map("job_postings")
+}
+
+model Applicant {
+  id               String          @id @default(cuid())
+  worldId          String
+  companyId        String
+  postingId        String
+  name             String          @db.VarChar(80)
+  age              Int
+  degree           String          @db.VarChar(80)
+  experienceYears  Int
+  /// verdeckt
+  skill            Int
+  trait            String          @db.VarChar(20)
+  salaryWishCents  BigInt
+  noticeDays       Int
+  estLow           Int
+  estHigh          Int
+  interviewed      Boolean         @default(false)
+  wishKnown        Boolean         @default(false)
+  notes            Json?
+  offerSalaryCents BigInt?
+  offerContract    String?         @db.VarChar(12)
+  counterCents     BigInt?
+  offerRound       Int             @default(0)
+  status           ApplicantStatus @default(NEW)
+  appliedGameDay   Int
+  expiresGameDay   Int
+  log              Json?
+
+  company Company    @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  posting JobPosting @relation(fields: [postingId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@map("applicants")
+}
+
+model Employee {
+  id                  String         @id @default(cuid())
+  worldId             String
+  companyId           String
+  name                String         @db.VarChar(80)
+  age                 Int
+  role                String         @db.VarChar(20)
+  contract            String         @db.VarChar(12)
+  skill               Int
+  trait               String         @db.VarChar(20)
+  /// Monatsgehalt brutto laut Vertrag
+  salaryCents         BigInt
+  morale              Int            @default(70)
+  status              EmployeeStatus @default(UPCOMING)
+  hiredGameDay        Int
+  startGameDay        Int
+  probationEndGameDay Int
+  endGameDay          Int?
+  leaveReason         String?        @db.VarChar(160)
+  sickUntilGameDay    Int?
+  sickDaysYear        Int            @default(0)
+  lastRaiseGameDay    Int?
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([worldId, status])
+  @@map("employees")
+}
+
+// =====================================================================
+// Website & Onlineshop
+// =====================================================================
+
+model Website {
+  id                   String  @id @default(cuid())
+  worldId              String
+  companyId            String  @unique
+  config               Json
+  hosting              String  @default("START") @db.VarChar(12)
+  domain               String? @db.VarChar(60)
+  published            Boolean @default(false)
+  publishedGameDay     Int?
+  score                Int     @default(0)
+  visitsMonth          Int     @default(0)
+  ordersMonth          Int     @default(0)
+  returnsMonth         Int     @default(0)
+  revenueMonthCents    BigInt  @default(0)
+  lastAbmahnungGameDay Int?
+  abmahnungen          Int     @default(0)
+  updatedGameDay       Int
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([worldId, published])
+  @@map("websites")
+}
+
+// =====================================================================
+// Standort & Bau
+// =====================================================================
+
+enum ProjectStatus {
+  /// Angebote werden eingeholt
+  QUOTING
+  /// Baugenehmigung beantragt
+  PERMIT
+  BUILDING
+  /// fertig, Abnahme ausstehend
+  ACCEPTANCE
+  /// Mängel werden beseitigt
+  DEFECTS
+  DONE
+  CANCELLED
+}
+
+model ConstructionProject {
+  id                   String        @id @default(cuid())
+  worldId              String
+  companyId            String
+  type                 String        @db.VarChar(20)
+  size                 Int
+  standard             Int
+  title                String        @db.VarChar(120)
+  status               ProjectStatus @default(QUOTING)
+  referenceCostCents   BigInt
+  contractNetCents     BigInt        @default(0)
+  paidNetCents         BigInt        @default(0)
+  paymentsDone         Int           @default(0)
+  quoteId              String?
+  contractorName       String?       @db.VarChar(80)
+  contractorSeed       String?       @db.VarChar(80)
+  createdGameDay       Int
+  startGameDay         Int?
+  plannedEndGameDay    Int?
+  finishedGameDay      Int?
+  acceptanceDueGameDay Int?
+  defects              Json?
+  minderung            Boolean       @default(false)
+  afaMonthlyCents      BigInt        @default(0)
+  afaMonthsLeft        Int           @default(0)
+  log                  Json?
+
+  company Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  quotes  ConstructionQuote[]
+
+  @@index([worldId, status])
+  @@index([companyId, status])
+  @@map("construction_projects")
+}
+
+model ConstructionQuote {
+  id                String  @id @default(cuid())
+  projectId         String
+  contractorSeed    String  @db.VarChar(80)
+  contractorName    String  @db.VarChar(80)
+  stars             Int
+  reviews           Int
+  priceNetCents     BigInt
+  durationDays      Int
+  arrivesGameDay    Int
+  validUntilGameDay Int
+  plan              Json
+  warrantyYears     Int
+  notes             String  @db.VarChar(300)
+  declined          Boolean @default(false)
+  declineReason     String? @db.VarChar(160)
+  discountAsked     Boolean @default(false)
+  discountBp        Int     @default(0)
+  /// PENDING, RECEIVED, ACCEPTED, REJECTED, WITHDRAWN, EXPIRED
+  status            String  @default("PENDING") @db.VarChar(12)
+
+  project ConstructionProject @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+  @@map("construction_quotes")
 }

@@ -6,3 +6,6 @@ export * from './market.js';
 export * from './dto.js';
 export * from './deals.js';
 export * from './pitch.js';
+export * from './team.js';
+export * from './build.js';
+export * from './web.js';

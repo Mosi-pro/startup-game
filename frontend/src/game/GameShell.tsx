@@ -17,6 +17,9 @@ import { Mail } from './pages/Mail';
 import { Reports } from './pages/Reports';
 import { Orders } from './pages/Orders';
 import { TvPitch } from './pages/TvPitch';
+import { Team } from './pages/Team';
+import { Website } from './pages/Website';
+import { Build } from './pages/Build';
 import { WorldPage } from '../pages/WorldPage';
 
 const LEGAL_SHORT: Record<string, string> = { EINZELUNTERNEHMEN: 'Einzelunternehmen', UG: 'UG (haftungsbeschränkt)', GMBH: 'GmbH' };
@@ -143,6 +146,9 @@ function Shell() {
           <NavItem to={base} end label="Cockpit" />
           {c ? <NavItem to={`${base}/betrieb`} label="Betrieb & Preise" /> : <NavItem to={`${base}/gruendung`} label="Unternehmen gründen" />}
           {c && <NavItem to={`${base}/auftraege`} label="Kunden & Aufträge" badge={g.state.openDealRequests || undefined} />}
+          {c && <NavItem to={`${base}/team`} label="Team & Personal" badge={g.state.newApplicants || undefined} />}
+          {c && <NavItem to={`${base}/website`} label="Website & Shop" />}
+          {c && <NavItem to={`${base}/standort`} label="Standort & Bau" badge={g.state.projectActions || undefined} />}
           {c && <NavItem to={`${base}/tv-pitch`} label="TV-Pitch" badge={g.state.pitchAction ? 1 : undefined} />}
           <NavItem to={`${base}/auswertungen`} label="Auswertungen" />
           <div className="gnav__group">Finanzen & Verwaltung</div>
@@ -201,6 +207,9 @@ function Shell() {
             <Route path="post" element={<Mail />} />
             <Route path="auswertungen" element={<Reports />} />
             <Route path="auftraege" element={c ? <Orders /> : <Navigate to={`${base}/gruendung`} replace />} />
+            <Route path="team" element={c ? <Team /> : <Navigate to={`${base}/gruendung`} replace />} />
+            <Route path="website" element={c ? <Website /> : <Navigate to={`${base}/gruendung`} replace />} />
+            <Route path="standort" element={c ? <Build /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="tv-pitch" element={c ? <TvPitch /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="welt" element={<WorldPage embedded />} />
             <Route path="*" element={<Navigate to={base} replace />} />

@@ -27,6 +27,7 @@ const TAX_LABEL: Record<TaxType, string> = {
   EST: 'Einkommensteuererklärung',
   KST: 'Körperschaftsteuererklärung',
   GEWST: 'Gewerbesteuererklärung',
+  LOHNSTEUER: 'Lohnsteuer-Anmeldung',
 };
 
 export const isCorporation = (c: Pick<Company, 'legalForm'>) => c.legalForm === 'UG' || c.legalForm === 'GMBH' || c.legalForm === 'AG';
@@ -93,6 +94,8 @@ export async function computeFiling(tx: Tx, company: Company, f: Pick<TaxFiling,
       return { taxCents: e.total, figures: { 'Einkünfte aus Gewerbebetrieb (Anlage G/EÜR)': st.profit, 'Verlustvortrag': n(company.lossCarryForwardCents), 'zu versteuerndes Einkommen': base, 'Tarifliche Einkommensteuer': e.tarif, 'Ermäßigung § 35 EStG (Gewerbesteuer)': e.anrechnung, 'Einkommensteuer': e.est, 'Solidaritätszuschlag': e.soli, 'Festzusetzen': e.total } };
     }
   }
+  // Lohnsteuer wird über das Lohnprogramm angemeldet, nicht als Erklärung
+  throw new Error(`Keine Erklärung für ${f.taxType}`);
 }
 
 // ---------------------------------------------------------------- Forderungen

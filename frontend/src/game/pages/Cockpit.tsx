@@ -45,6 +45,12 @@ export function Cockpit() {
   if (g.state.pitchAction) tasks.push({ key: 'pitch', title: 'Drehtag „Kapitalrunde“', detail: 'Die Investoren warten im Studio', due: today, to: `${base}/tv-pitch`, tone: 'warn' });
   if (g.state.openDealRequests > 0)
     tasks.push({ key: 'deals', title: `${g.state.openDealRequests} Kundenanfrage${g.state.openDealRequests > 1 ? 'n' : ''}`, detail: 'Verhandeln, annehmen oder absagen', due: null, to: `${base}/auftraege`, tone: 'info' });
+  if (g.state.newApplicants > 0)
+    tasks.push({ key: 'applicants', title: `${g.state.newApplicants} neue Bewerbung${g.state.newApplicants > 1 ? 'en' : ''}`, detail: 'Gute Leute warten nicht lange', due: null, to: `${base}/team`, tone: 'info' });
+  if (g.state.projectActions > 0)
+    tasks.push({ key: 'build', title: 'Bauprojekt braucht dich', detail: 'Angebote vergleichen oder Abnahme durchführen', due: null, to: `${base}/standort`, tone: 'warn' });
+  if (g.state.company && !g.state.websitePublished && g.state.company.status === 'ACTIVE')
+    tasks.push({ key: 'web', title: 'Noch keine Website', detail: 'Ohne Webauftritt finden dich weniger Kunden', due: null, to: `${base}/website`, tone: 'info' });
   tasks.sort((a, b) => (a.due ?? 1e9) - (b.due ?? 1e9));
 
   const chart = (data.data?.months ?? []).slice(-12).map((m) => ({ label: MONTH_NAMES[m.month - 1].slice(0, 3), value: m.revenueNetCents, value2: m.revenueNetCents - m.cogsNetCents - m.opexNetCents }));

@@ -93,3 +93,26 @@ legt man Kapitalbedarf und angebotenen Anteil fest. Im Studio stellen fünf Inve
 Jeder Investor macht ein Angebot oder steigt aus; ein Gegenangebot ist möglich. Nach bestandener
 Due Diligence folgt die Kapitalerhöhung: neue Anteile, Agio als Eigenkapital, Notar 1.200 € + USt,
 Handelsregister 150 €. Die Ausstrahlung erhöht die Nachfrage für 28 Tage.
+
+## Team & Personal
+
+- **Stellenanzeige**: Rolle, Vertrag (Vollzeit 40 Std., Teilzeit 20 Std., Minijob bis 556 €), Gehalt und Kanal. Arbeitsagentur kostenlos (viele, gemischte Bewerbungen), Jobportal 495 € netto (schnell, solide), Personalberatung 20 % des Jahresgehalts bei Einstellung (wenige, starke Kandidaten). Wie viele Bewerbungen kommen, hängt von Gehalt im Vergleich zum Marktgehalt (Branche × Lohnniveau der Stadt), Ruf und Stadtgröße ab.
+- **Bewerbung**: Der Lebenslauf zeigt nur eine Spanne für die Leistung. Ein Gespräch (bis zu drei Themen) macht sie genauer und verrät Gehaltswunsch und Charakter. Bewerber warten nicht ewig.
+- **Angebot**: Liegt es am Wunsch, wird zugesagt; knapp darunter kommt eine Gegenforderung, deutlich darunter eine Absage. Arbeitsbeginn nach Kündigungsfrist des Bewerbers, frühestens nach 3 Tagen.
+- **Pflichten als Arbeitgeber**: Betriebsnummer der Arbeitsagentur (wird mit der ersten Anzeige beantragt, ohne sie verschiebt sich der Arbeitsbeginn), Anmeldung bei der Berufsgenossenschaft binnen einer Woche (sonst 500 € Bußgeld).
+- **Lohnabrechnung** am Monatsanfang für den Vormonat (anteilig bei Ein-/Austritt): Nettolohn an die Mitarbeiter, Gesamtsozialversicherung (AN + AG) an die Krankenkassen, Pauschalabgaben an die Minijob-Zentrale, BG-Beitrag, Lohnsteuer (Steuerklasse I, inkl. Soli) als Lohnsteuer-Anmeldung mit Fälligkeit am 10. Personalkosten = Brutto + Arbeitgeberanteile.
+- **Wirkung**: Fachkräfte erhöhen die Kapazität, Vertrieb bringt mehr und größere Kundenanfragen, Marketing wirkt wie Werbebudget, Web-Entwicklung verbessert die Website, Kundenservice den Ruf. Ab fünf Mitarbeitern ohne Verwaltung sinkt die Produktivität; mehr Personen als Arbeitsplätze ebenso.
+- **Stimmung** hängt von Gehalt (gegenüber Markt), Auslastung und Charakter ab; unzufriedene Mitarbeiter kündigen selbst. Krankheitstage kosten Leistung. Kündigung durch dich: 2 Wochen in der Probezeit, danach gesetzliche Frist nach Betriebszugehörigkeit.
+
+## Website & Onlineshop
+
+- **Kosten**: Hosting Start 4,99 €, Business 14,99 €, Premium 39,99 € netto im Monat, Domain 1,49 € netto im Monat. Shop erst ab Business-Hosting.
+- **Qualität 0–100** aus Design (Vorlage passend zur Branche, Kontrast nach WCAG, Markenfarbe), Inhalt (Überschrift, Text, Über uns, Kontakt, Umfang), Technik (Hosting, Entwickler im Team), Suchmaschinen (Titel, Beschreibung, Suchbegriffe) und Vertrauen (Impressum, Datenschutz, Cookie-Einwilligung, Kundenstimmen, AGB/Widerruf bzw. FAQ).
+- **Wirkung**: Eine veröffentlichte Website steigert Bekanntheit und Kundenanfragen – umso mehr, je besser sie ist. Ein Shop bringt zusätzliche Onlinebestellungen (abhängig von Branchen-Eignung, Bekanntheit, Kaufkraft, Preis, Zahlungsarten, Versandkosten und freier Kapazität). Zahlungsanbieter berechnen Gebühren, bei Versandware fallen Versand und Retouren an.
+- **Abmahnung**: Fehlen Impressum, Datenschutzerklärung, Cookie-Einwilligung (bei Tracking) oder im Shop die Widerrufsbelehrung, kann eine (fiktive) Abmahnkanzlei rund 1.054 € verlangen; beim zweiten Mal zusätzlich eine Vertragsstrafe von 5.100 €.
+
+## Standort & Bau
+
+- **Gewerbeflächen**: Jeden Monat fünf Angebote in der Stadt, passend zur Branche (Büro, Laden, Halle, Gastro, Praxis). Beim Einzug: Kaution (3 Kaltmieten), ggf. Makler, erste Miete, Umzug. Vermieter mit USt-Option berechnen 19 % (Vorsteuer abziehbar). Lage wirkt auf die Nachfrage, die Fläche bestimmt die Arbeitsplätze. Kündigung kostet zwei Monatsmieten Ablöse, die Kaution kommt zurück.
+- **Bauprojekte**: Renovierung (sofort Aufwand, Ruf und Lage), Umbau (mehr Arbeitsplätze und Kapazität, Abschreibung 10 Jahre), Erweiterungsbau (mehr Fläche, Baugenehmigung nötig, Abschreibung 33 Jahre), Ausstattung (Kapazität, Abschreibung 7 Jahre).
+- **Ablauf**: Anfrage an 1–5 Betriebe → Angebote kommen nach einigen Tagen (manche sagen ab), jeweils mit Preis, Bauzeit, Zahlungsplan, Gewährleistung und Bindefrist; ein Nachlass kann einmal erfragt werden (zugesagt, teilweise, abgelehnt oder Rückzug). Vergabe → Anzahlung; beim Erweiterungsbau zuerst Bauantrag (Gebühr 0,5 %, 3–6 Wochen, ggf. Unterlagen nachreichen oder Ablehnung mit Erstattung der Anzahlung). Während der Bauzeit sinkt die Kapazität, es kann zu Verzögerungen kommen; bei 50 % wird der Abschlag fällig. Danach Abnahme binnen 14 Tagen: abnehmen, Nachbesserung verlangen oder mit 8 % Minderung abnehmen – ohne Reaktion gilt die Leistung als abgenommen.

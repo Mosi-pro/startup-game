@@ -7,9 +7,14 @@ import {
   KLEINUNTERNEHMER_VORJAHR_CENTS,
   MONTH_NAMES,
   demandBoostFactor,
+  awareness,
+  capacityPerDay,
+  fittingPremises,
   healthInsuranceMonthly,
   industryEconomics,
+  websiteEffects,
   monthlyFixedCosts,
+  seededRng,
   simulateBusinessDay,
   vatPeriodForPriorYearTax,
 } from '@startup-sim/shared';
@@ -20,6 +25,9 @@ import { addStat, cities, eur, gameDate, moveBusiness, movePrivate, n, sendLette
 import { processCasesDay } from './cases.js';
 import { runDealsDay } from './deals.js';
 import { runPitchDay } from './pitch.js';
+import { buildingCapacityFactor, runBuildDay, runPremisesMonth } from './build.js';
+import { runMoraleMonth, runPayroll, runTeamDay, teamFor, utilizationOf } from './team.js';
+import { runAbmahnungCheck, runShopDay, runWebsiteMonth, scoreOf } from './website.js';
 import { createAnnualFilings, ensureVatFilings, processTaxDay, sumStats, type WorldCtx } from './taxes.js';
 
 const OVERDRAFT_RATE = 0.13;
@@ -35,7 +43,10 @@ export async function runEconomyDay(tx: Tx, ctx: WorldCtx): Promise<NewWorldEven
   // 2) Monatsanfang: Fixkosten, Lebenshaltung, Abschluss Vormonat, Voranmeldungen
   if (date.day === 1) await runMonthStart(tx, ctx, events);
 
-  // 3) Geschäftstag aller aktiven Unternehmen (inkl. Großaufträge)
+  // 3) Personal, Baustellen, Bewerbungen
+  await runOpsDay(tx, ctx);
+
+  // 3a) Geschäftstag aller aktiven Unternehmen (inkl. Großaufträge und Onlineshop)
   await runBusinessDay(tx, ctx);
 
   // 3b) TV-Show: Casting, Due Diligence, Ausstrahlung
@@ -44,6 +55,22 @@ export async function runEconomyDay(tx: Tx, ctx: WorldCtx): Promise<NewWorldEven
   // 4) Finanzamt: Fristen, Bescheide, Lastschriften, Mahnwesen
   await processTaxDay(tx, ctx);
   return events;
+}
+
+async function runOpsDay(tx: Tx, ctx: WorldCtx) {
+  const companies = await tx.company.findMany({ where: { worldId: ctx.worldId, status: { in: ['FOUNDED', 'ACTIVE'] }, isNpc: false } });
+  for (const c of companies) {
+    if (!c.ownerMemberId) continue;
+    await runTeamDay(tx, ctx, c);
+    await runBuildDay(tx, ctx, c);
+  }
+}
+
+/** Kunden sehen den Standort: Lage und Ladenbau wirken vor allem bei Laufkundschaft. */
+function locationFactor(industryId: string, locationBp: number) {
+  const k = fittingPremises(industryId);
+  const share = k === 'LADEN' || k === 'GASTRO' || k === 'PRAXIS' ? 1 : 0.3;
+  return 1 + (locationBp * share) / 10000;
 }
 
 async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
@@ -66,8 +93,19 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
     const city = cityMap.get(c.headquartersCityId ?? '');
     if (!city || !c.ownerMemberId) continue;
     const eco = industryEconomics(c.industryId);
+    // Team, Ausstattung, Baustellen und Website bestimmen Kapazität und Reichweite
+    const team = await teamFor(tx, c, ctx.gameDay);
+    const site = await tx.website.findUnique({ where: { companyId: c.id } });
+    const web = websiteEffects(!!site?.published, site?.score ?? 0, c.industryId);
+    const capMult = team.effects.capacityFactor * (1 + c.capacityBonusBp / 10000) * (await buildingCapacityFactor(tx, c.id, ctx.gameDay));
+    const marketing = n(c.marketingMonthlyCents) + team.effects.marketingEquivalentCents;
+    const boost = demandBoostFactor(c.demandBoostBp, c.demandBoostStartDay, c.demandBoostDays, c.investorDemandBp, ctx.gameDay);
     // Großaufträge haben Vorrang und belegen Kapazität; der Rest bleibt für Laufkundschaft
-    const orderShare = await runDealsDay(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp }, city.name, city.purchasingPower, date.weekday);
+    const orderShare = await runDealsDay(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp }, city.name, city.purchasingPower, date.weekday, {
+      capMult,
+      requestFactor: team.effects.requestFactor * web.requestFactor,
+      budgetBonusBp: team.effects.dealBudgetBp,
+    });
     const reputationNow = (await tx.company.findUniqueOrThrow({ where: { id: c.id }, select: { reputation: true } })).reputation;
     c.reputation = reputationNow;
     const r = simulateBusinessDay(
@@ -75,22 +113,39 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
         industryId: c.industryId,
         grossMarginBp: c.industry.grossMarginBp,
         priceCents: n(c.priceCents),
-        marketingMonthlyCents: n(c.marketingMonthlyCents),
+        marketingMonthlyCents: marketing,
         reputation: c.reputation,
         cityPopulation: city.population,
         purchasingPower: city.purchasingPower,
         demandIndex: demandIdx.get(city.id) ?? 100,
         competitors: (competitorCount.get(`${c.headquartersCityId}|${c.industryId}`) ?? 1) - 1,
         weekday: date.weekday,
-        boostFactor: demandBoostFactor(c.demandBoostBp, c.demandBoostStartDay, c.demandBoostDays, c.investorDemandBp, ctx.gameDay),
-        capacityFactor: 1 - orderShare,
+        boostFactor: boost * web.awarenessFactor * locationFactor(c.industryId, c.premisesLocationBp),
+        capacityFactor: capMult * (1 - orderShare),
       },
       c.id,
       ctx.gameDay,
     );
-    if (r.reputationDelta !== 0) {
-      const rep = Math.max(0, Math.min(1000, c.reputation + r.reputationDelta));
+    // Kundenservice stärkt den Ruf
+    const service = team.effects.serviceRepPerDay;
+    const serviceDelta = service > 0 && seededRng('service', c.id, ctx.gameDay)() < service - Math.floor(service) ? Math.floor(service) + 1 : Math.floor(service);
+    const repDelta = r.reputationDelta + (r.reputationDelta < 0 && service > 0 ? 1 : 0) + serviceDelta;
+    if (repDelta !== 0) {
+      const rep = Math.max(0, Math.min(1000, c.reputation + repDelta));
       if (rep !== c.reputation) await tx.company.update({ where: { id: c.id }, data: { reputation: rep } });
+      c.reputation = rep;
+    }
+    // Onlineshop: nutzt die verbleibende Kapazität
+    if (site?.published) {
+      const free = capacityPerDay(c.industryId) * capMult * (1 - orderShare) - r.units;
+      await runShopDay(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp }, site, {
+        freeCapacity: free,
+        purchasingPower: city.purchasingPower,
+        awareness: awareness(c.industryId, marketing) * (0.5 + c.reputation / 1000),
+        boostFactor: boost,
+        returnReduction: Math.min(0.25, service * 0.2),
+      });
+      await runAbmahnungCheck(tx, ctx, c, site);
     }
     if (r.demandUnits === 0) continue;
 
@@ -178,6 +233,17 @@ async function runMonthStart(tx: Tx, ctx: WorldCtx, events: NewWorldEvent[]) {
         }
       }
     }
+    // Miete, Abschreibungen, Hosting, Löhne
+    const prem = await runPremisesMonth(tx, ctx, c, label);
+    const webCost = await runWebsiteMonth(tx, ctx, c, label);
+    opex += prem.opex + webCost.opex;
+    vatIn += prem.vatIn + webCost.vatIn;
+    await runPayroll(tx, ctx, c);
+    const prevStat = await tx.companyMonthStat.findUnique({ where: { companyId_year_month: { companyId: c.id, year: prev.year, month: prev.month } } });
+    const team = await teamFor(tx, c, ctx.gameDay);
+    await runMoraleMonth(tx, ctx, c, utilizationOf(prevStat?.demandUnits ?? 0, c.industryId, team.effects.capacityFactor * (1 + c.capacityBonusBp / 10000)));
+    const site = await tx.website.findUnique({ where: { companyId: c.id } });
+    if (site) await tx.website.update({ where: { id: site.id }, data: { score: scoreOf(site, c.industryId, team.effects.webQuality).score } });
     await addStat(tx, c.id, date.year, date.month, { opexNetCents: opex, vatInCents: vatIn });
     await ensureVatFilings(tx, ctx, c);
 

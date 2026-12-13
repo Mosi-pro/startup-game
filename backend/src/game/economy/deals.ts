@@ -40,10 +40,10 @@ function vatInfo(c: Pick<Company, 'kleinunternehmer' | 'industryId'>) {
 }
 
 /** Heutige Kapazität in Einheiten (deterministisch, wie im Geschäftstag). */
-function capacityToday(c: DealCompany, gameDay: number, weekday: number) {
+function capacityToday(c: DealCompany, gameDay: number, weekday: number, capMult = 1) {
   const eco = industryEconomics(c.industryId);
   if (weekdayFactor(eco.weekend, weekday) === 0) return 0;
-  const cap = capacityPerDay(c.industryId);
+  const cap = capacityPerDay(c.industryId) * capMult;
   const r = seededRng('dealcap', c.id, gameDay)();
   return Math.floor(cap) + (r < cap - Math.floor(cap) ? 1 : 0);
 }
@@ -52,7 +52,13 @@ function capacityToday(c: DealCompany, gameDay: number, weekday: number) {
  * Tageslauf der Aufträge eines Unternehmens. Gibt den Anteil der Kapazität zurück,
  * den Großaufträge heute belegen (für die Laufkundschaft bleibt der Rest).
  */
-export async function runDealsDay(tx: Tx, ctx: WorldCtx, c: DealCompany & { grossMarginBp: number }, cityName: string, purchasingPower: number, weekday: number): Promise<number> {
+export interface DealDayOpts {
+  capMult: number;
+  requestFactor: number;
+  budgetBonusBp: number;
+}
+
+export async function runDealsDay(tx: Tx, ctx: WorldCtx, c: DealCompany & { grossMarginBp: number }, cityName: string, purchasingPower: number, weekday: number, opts: DealDayOpts = { capMult: 1, requestFactor: 1, budgetBonusBp: 0 }): Promise<number> {
   if (!c.ownerMemberId) return 0;
   const base = { worldId: ctx.worldId, memberId: c.ownerMemberId, gameDay: ctx.gameDay };
   const date = gameDate(ctx.gameStartDate, ctx.gameDay);
@@ -65,7 +71,7 @@ export async function runDealsDay(tx: Tx, ctx: WorldCtx, c: DealCompany & { gros
   }
 
   // 2) Lieferungen (Großaufträge haben Vorrang vor der Laufkundschaft)
-  const capToday = capacityToday(c, ctx.gameDay, weekday);
+  const capToday = capacityToday(c, ctx.gameDay, weekday, opts.capMult);
   let available = capToday;
   for (const d of deals.filter((x) => x.status === 'ACTIVE')) {
     if (available <= 0) break;
@@ -136,7 +142,7 @@ export async function runDealsDay(tx: Tx, ctx: WorldCtx, c: DealCompany & { gros
   // 4) Neue Anfrage?
   if (c.status === 'ACTIVE' && n(c.priceCents) > 0) {
     const open = deals.filter((x) => x.status === 'OPEN' && x.expiresGameDay >= ctx.gameDay).length;
-    const req = maybeGenerateRequest({ companyId: c.id, industryId: c.industryId, cityName, purchasingPower, reputation: c.reputation, marketingMonthlyCents: n(c.marketingMonthlyCents), gameDay: ctx.gameDay, openRequests: open });
+    const req = maybeGenerateRequest({ companyId: c.id, industryId: c.industryId, cityName, purchasingPower, reputation: c.reputation, marketingMonthlyCents: n(c.marketingMonthlyCents), gameDay: ctx.gameDay, openRequests: open, requestFactor: opts.requestFactor, budgetBonusBp: opts.budgetBonusBp, capacityFactor: opts.capMult });
     if (req) {
       const eco = industryEconomics(c.industryId);
       await tx.customerDeal.create({

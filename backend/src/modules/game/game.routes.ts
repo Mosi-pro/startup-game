@@ -1,6 +1,15 @@
 import { Router } from 'express';
 import {
   caseSubmitSchema,
+  discountSchema,
+  domainSchema,
+  interviewSchema,
+  jobOfferSchema,
+  jobPostingSchema,
+  projectCreateSchema,
+  raiseSchema,
+  rentPremisesSchema,
+  websiteSaveSchema,
   dealAcceptSchema,
   dealOfferSchema,
   foundCompanySchema,
@@ -128,3 +137,78 @@ gameRouter.post<P>('/pitch/leave', async (req, res) => {
   await svc.pitchAction(req.params.id, uid(req), { type: 'leave' });
   res.json({ ok: true });
 });
+
+// ---------------- Personal ----------------
+type I = P & { iid: string };
+gameRouter.get<P>('/team', async (req, res) => {
+  res.json(await svc.getTeam(req.params.id, uid(req)));
+});
+gameRouter.post<P>('/team/postings', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'post', ...parseBody(jobPostingSchema, req.body) }) });
+});
+gameRouter.post<I>('/team/postings/:iid/close', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'closePosting', id: req.params.iid }) });
+});
+gameRouter.post<I>('/team/applicants/:iid/interview', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'interview', id: req.params.iid, ...parseBody(interviewSchema, req.body) }) });
+});
+gameRouter.post<I>('/team/applicants/:iid/offer', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'offer', id: req.params.iid, ...parseBody(jobOfferSchema, req.body) }) });
+});
+gameRouter.post<I>('/team/applicants/:iid/accept-counter', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'acceptCounter', id: req.params.iid }) });
+});
+gameRouter.post<I>('/team/applicants/:iid/reject', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'reject', id: req.params.iid }) });
+});
+gameRouter.post<I>('/team/employees/:iid/terminate', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'terminate', id: req.params.iid }) });
+});
+gameRouter.post<I>('/team/employees/:iid/raise', async (req, res) => {
+  res.json({ message: await svc.teamAction(req.params.id, uid(req), { type: 'raise', id: req.params.iid, ...parseBody(raiseSchema, req.body) }) });
+});
+
+// ---------------- Website ----------------
+gameRouter.get<P>('/website', async (req, res) => {
+  res.json(await svc.getWebsite(req.params.id, uid(req)));
+});
+gameRouter.post<P>('/website/save', async (req, res) => {
+  res.json({ message: await svc.websiteAction(req.params.id, uid(req), { type: 'save', ...parseBody(websiteSaveSchema, req.body) }) });
+});
+gameRouter.post<P>('/website/domain', async (req, res) => {
+  res.json({ message: await svc.websiteAction(req.params.id, uid(req), { type: 'domain', ...parseBody(domainSchema, req.body) }) });
+});
+gameRouter.post<P>('/website/publish', async (req, res) => {
+  res.json({ message: await svc.websiteAction(req.params.id, uid(req), { type: 'publish' }) });
+});
+gameRouter.post<P>('/website/unpublish', async (req, res) => {
+  res.json({ message: await svc.websiteAction(req.params.id, uid(req), { type: 'unpublish' }) });
+});
+
+// ---------------- Standort & Bau ----------------
+gameRouter.get<P>('/build', async (req, res) => {
+  res.json(await svc.getBuild(req.params.id, uid(req)));
+});
+gameRouter.post<P>('/build/rent', async (req, res) => {
+  res.json({ message: await svc.buildAction(req.params.id, uid(req), { type: 'rent', ...parseBody(rentPremisesSchema, req.body) }) });
+});
+gameRouter.post<P>('/build/leave', async (req, res) => {
+  res.json({ message: await svc.buildAction(req.params.id, uid(req), { type: 'leave' }) });
+});
+gameRouter.post<P>('/build/projects', async (req, res) => {
+  const b = parseBody(projectCreateSchema, req.body);
+  res.json({ message: await svc.buildAction(req.params.id, uid(req), { type: 'create', projectType: b.type, size: b.size, standard: b.standard, contractors: b.contractors }) });
+});
+gameRouter.post<I>('/build/quotes/:iid/discount', async (req, res) => {
+  res.json({ message: await svc.buildAction(req.params.id, uid(req), { type: 'discount', quoteId: req.params.iid, ...parseBody(discountSchema, req.body) }) });
+});
+gameRouter.post<I>('/build/quotes/:iid/award', async (req, res) => {
+  const message = await svc.buildAction(req.params.id, uid(req), { type: 'award', quoteId: req.params.iid });
+  await audit('build.award', { userId: uid(req), worldId: req.params.id, ip: req.ip, details: { quoteId: req.params.iid } });
+  res.json({ message });
+});
+for (const action of ['cancel', 'accept', 'minderung', 'fix'] as const) {
+  gameRouter.post<I>(`/build/projects/:iid/${action}`, async (req, res) => {
+    res.json({ message: await svc.buildAction(req.params.id, uid(req), { type: action, projectId: req.params.iid }) });
+  });
+}

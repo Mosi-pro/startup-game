@@ -27,7 +27,7 @@ export interface FoundInput {
   kleinunternehmer: boolean;
 }
 
-async function createCase(tx: Tx, ctx: WorldCtx, c: { memberId: string; companyId: string; authority: AuthorityCase['authority']; kind: string; title: string; status: AuthorityCase['status']; dueGameDay?: number; resolveIn?: [number, number]; data?: object }) {
+export async function createCase(tx: Tx, ctx: WorldCtx, c: { memberId: string; companyId: string; authority: AuthorityCase['authority']; kind: string; title: string; status: AuthorityCase['status']; dueGameDay?: number; resolveIn?: [number, number]; data?: object }) {
   return tx.authorityCase.create({
     data: {
       worldId: ctx.worldId,
@@ -208,6 +208,18 @@ export async function resolveCase(tx: Tx, ctx: WorldCtx, kase: AuthorityCase) {
       await ensureVatFilings(tx, ctx, updated);
       return;
     }
+    case 'BETRIEBSNUMMER': {
+      const nr = String(10_000_000 + (hashString(`bbnr${company.id}`) % 89_999_999));
+      await tx.company.update({ where: { id: company.id }, data: { employerNumber: nr } });
+      await done();
+      await sendLetter(tx, { ...base, authority: 'ARBEITSAGENTUR', kind: 'BESCHEID', subject: `Zuteilung der Betriebsnummer ${nr}`, body: `Für den Beschäftigungsbetrieb ${company.name} in ${c.name} wurde die Betriebsnummer ${nr} vergeben.\n\nGeben Sie die Betriebsnummer bei allen Meldungen zur Sozialversicherung an (Anmeldung neuer Beschäftigter, Beitragsnachweise). Ohne Betriebsnummer können Sie niemanden anmelden.\n\nBundesagentur für Arbeit – Betriebsnummern-Service` });
+      return;
+    }
+    case 'BAUANTRAG': {
+      const { permitDecided } = await import('./build.js');
+      await permitDecided(tx, ctx, kase);
+      return;
+    }
     case 'IHK_MITGLIEDSCHAFT': {
       await done();
       if (isCorporation(company)) {
@@ -238,6 +250,16 @@ export async function submitCase(tx: Tx, ctx: WorldCtx, kase: AuthorityCase, pay
     await tx.authorityCase.update({ where: { id: kase.id }, data: { status: 'DONE', completedGameDay: ctx.gameDay } });
     return 'Die Meldung an das Transparenzregister wurde abgegeben.';
   }
+  if (kase.kind === 'BG_ANMELDUNG') {
+    await registerBg(tx, ctx, kase, false);
+    return 'Ihr Unternehmen ist bei der Berufsgenossenschaft angemeldet. Die Beiträge werden mit der Lohnabrechnung abgeführt.';
+  }
+  if (kase.kind === 'BAUANTRAG_NACHREICHUNG') {
+    await tx.authorityCase.update({ where: { id: kase.id }, data: { status: 'DONE', completedGameDay: ctx.gameDay } });
+    const pid = (kase.data as { projectId?: string } | null)?.projectId;
+    await createCase(tx, ctx, { memberId: kase.memberId, companyId: kase.companyId!, authority: 'BAUAMT', kind: 'BAUANTRAG', title: 'Bauantrag – nachgereichte Unterlagen', status: 'PROCESSING', resolveIn: [8, 18], data: { projectId: pid, round: 2 } });
+    return 'Die Unterlagen wurden beim Bauamt nachgereicht. Die Prüfung dauert noch 1–3 Wochen.';
+  }
   throw badRequest('Dieser Vorgang kann nicht eingereicht werden.');
 }
 
@@ -262,6 +284,20 @@ export async function caseOverdue(tx: Tx, ctx: WorldCtx, kase: AuthorityCase) {
     await tx.authorityCase.update({ where: { id: kase.id }, data: { status: 'OVERDUE', dueGameDay: newDue, remindedCount: { increment: 1 } } });
     return;
   }
+  if (kase.kind === 'BG_ANMELDUNG') {
+    await addLiability(tx, ctx, company, { kind: 'PENALTY', authority: 'BERUFSGENOSSENSCHAFT', label: 'Bußgeld – verspätete Anmeldung zur Unfallversicherung', amountCents: 50_000, dueGameDay: ctx.gameDay + 14 });
+    await registerBg(tx, ctx, kase, true);
+    return;
+  }
+  if (kase.kind === 'BAUANTRAG_NACHREICHUNG') {
+    await tx.authorityCase.update({ where: { id: kase.id }, data: { status: 'CANCELLED', completedGameDay: ctx.gameDay } });
+    const pid = (kase.data as { projectId?: string } | null)?.projectId;
+    if (pid) {
+      const { permitRejected } = await import('./build.js');
+      await permitRejected(tx, ctx, pid, 'Die angeforderten Unterlagen wurden nicht fristgerecht eingereicht. Der Bauantrag gilt als zurückgenommen.');
+    }
+    return;
+  }
   if (kase.kind === 'TRANSPARENZREGISTER') {
     if (kase.remindedCount >= 2) {
       await tx.authorityCase.update({ where: { id: kase.id }, data: { status: 'OVERDUE', dueGameDay: null } });
@@ -271,6 +307,13 @@ export async function caseOverdue(tx: Tx, ctx: WorldCtx, kase: AuthorityCase) {
     await sendLetter(tx, { ...base, authority: 'TRANSPARENZREGISTER', kind: 'BESCHEID', subject: 'Bußgeldbescheid (§ 56 GwG)', body: `Die Meldung der wirtschaftlich Berechtigten von ${company.name} zum Transparenzregister ist nicht erfolgt. Gegen Sie wird ein Bußgeld von 500,00 € festgesetzt. Holen Sie die Meldung bis zum ${fmtDay(ctx.gameStartDate, ctx.gameDay + 30)} nach.` });
     await tx.authorityCase.update({ where: { id: kase.id }, data: { status: 'OVERDUE', dueGameDay: ctx.gameDay + 30, remindedCount: { increment: 1 } } });
   }
+}
+
+async function registerBg(tx: Tx, ctx: WorldCtx, kase: AuthorityCase, late: boolean) {
+  const company = await tx.company.update({ where: { id: kase.companyId! }, data: { bgRegistered: true } });
+  await tx.authorityCase.update({ where: { id: kase.id }, data: { status: 'DONE', completedGameDay: ctx.gameDay } });
+  const nr = `${hashString(`bg${company.id}`) % 900_000 + 100_000}`;
+  await sendLetter(tx, { worldId: ctx.worldId, memberId: kase.memberId, companyId: company.id, gameDay: ctx.gameDay, authority: 'BERUFSGENOSSENSCHAFT', kind: 'BESCHEID', subject: `Aufnahmebescheid – Mitgliedsnummer ${nr}`, body: `${company.name} ist ${late ? 'von Amts wegen ' : ''}Mitglied der Berufsgenossenschaft (gesetzliche Unfallversicherung, § 150 SGB VII). Ihre Beschäftigten sind bei Arbeits- und Wegeunfällen versichert.\n\nBeitrag: rund 1,2 % der Lohnsumme, wird mit der Lohnabrechnung abgeführt.\nMitgliedsnummer: ${nr}` });
 }
 
 export async function processCasesDay(tx: Tx, ctx: WorldCtx) {

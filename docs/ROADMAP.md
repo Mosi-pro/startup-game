@@ -42,6 +42,9 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] Prognosen und Auswertungen auf dem PC
 - [x] Kundenverhandlungen mit Aufträgen, Rechnungen und Forderungsausfall
 - [x] TV-Pitch „Kapitalrunde“ mit Investoren, Due Diligence und Kapitalerhöhung
+- [x] Team & Personal: Stellenanzeigen, Bewerbungsgespräche, Einstellung, Lohnabrechnung, Betriebsnummer, Berufsgenossenschaft, Kündigung
+- [x] Website-Baukasten mit Live-Vorschau, Domain, Hosting, Onlineshop und Abmahnrisiko
+- [x] Gewerbeflächen mieten, Handwerkerangebote für Renovierung/Umbau/Erweiterung/Ausstattung, Bauantrag, Bauabnahme
 
 Als Nächstes: Mitarbeiter und Lohnabrechnung (Sozialversicherung, Lohnsteuer), Geschäftsführergehalt und Gewinnausschüttung, Buchung in die doppelte Buchführung, Familie und Investoren, Betriebsprüfung, Insolvenz.
 

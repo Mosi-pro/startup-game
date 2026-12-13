@@ -1,7 +1,20 @@
 import {
   INDUSTRIES,
+  PREMISES_KINDS,
   REGIONS,
+  awareness,
   demandBoostFactor,
+  type BuildDto,
+  type ContractType,
+  type EmployeeRole,
+  type HiringChannel,
+  type HostingPlan,
+  type InterviewQuestion,
+  type PremisesKind,
+  type ProjectType,
+  type TeamDto,
+  type WebsiteConfig,
+  type WebsiteDto,
   type CustomerDealDto,
   type PlayerOffer,
   type TvPitchDto,
@@ -27,6 +40,9 @@ import { moveBusiness, movePrivate, tryDebitBusiness, tryDebitPrivate } from '..
 import type { Company } from '../../generated/prisma/client.js';
 import * as deals from '../../game/economy/deals.js';
 import * as pitch from '../../game/economy/pitch.js';
+import * as team from '../../game/economy/team.js';
+import * as web from '../../game/economy/website.js';
+import * as build from '../../game/economy/build.js';
 
 /** Weltkontext inkl. aktuellem Spieltag (aus der laufenden Uhr, sonst aus der DB). */
 async function worldCtx(worldId: string): Promise<WorldCtx & { status: string; difficulty: string }> {
@@ -107,6 +123,21 @@ async function companyDto(c: Company): Promise<CompanyDto> {
     lossCarryForwardCents: n(c.lossCarryForwardCents),
     demandBoostFactor: await currentBoost(c),
     demandBoostUntilDay: c.demandBoostStartDay != null && c.demandBoostBp > 0 ? c.demandBoostStartDay + c.demandBoostDays - 1 : null,
+    premises: {
+      kind: c.premisesKind,
+      label: PREMISES_KINDS[c.premisesKind as PremisesKind]?.label ?? c.premisesKind,
+      name: c.premisesName,
+      sqm: c.premisesSqm,
+      rentCents: n(c.premisesRentCents),
+      withVat: c.premisesVat,
+      workplaces: team.workplacesOf(c),
+      locationBp: c.premisesLocationBp,
+      depositCents: n(c.premisesDepositCents),
+    },
+    capacityBonusBp: c.capacityBonusBp,
+    employerNumber: c.employerNumber,
+    bgRegistered: c.bgRegistered,
+    staffCount: await prisma.employee.count({ where: { companyId: c.id, status: { in: ['ACTIVE', 'NOTICE'] } } }),
     market: {
       grossMarginBp: industry.grossMarginBp,
       regulation: industry.regulation,
@@ -135,6 +166,13 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     prisma.customerDeal.count({ where: { memberId: m.id, status: 'ACTIVE' } }),
     company ? prisma.tvPitch.findFirst({ where: { companyId: company.id }, orderBy: { createdAt: 'desc' } }) : null,
   ]);
+  const [newApplicants, projectActions, site] = company
+    ? await Promise.all([
+        prisma.applicant.count({ where: { companyId: company.id, status: { in: ['NEW', 'OFFERED'] } } }),
+        prisma.constructionProject.count({ where: { companyId: company.id, OR: [{ status: 'ACCEPTANCE' }, { status: 'QUOTING', quotes: { some: { status: 'RECEIVED' } } }] } }),
+        prisma.website.findUnique({ where: { companyId: company.id }, select: { published: true } }),
+      ])
+    : [0, 0, null];
   const pitchAction = !!lastPitch && (lastPitch.status === 'IN_SHOW' || (lastPitch.status === 'INVITED' && lastPitch.recordingGameDay != null && ctx.gameDay >= lastPitch.recordingGameDay));
   return {
     gameDay: ctx.gameDay,
@@ -153,6 +191,9 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     openDealRequests,
     activeOrders,
     pitchAction,
+    newApplicants,
+    projectActions,
+    websitePublished: !!site?.published,
   };
 }
 
@@ -405,6 +446,143 @@ export async function pitchAction(worldId: string, userId: string, a: PitchActio
       case 'leave':
         await pitch.leaveShow(tx, c);
         return undefined;
+    }
+  });
+}
+
+// ---------------------------------------------------------------- Personal
+const asTx = prisma as unknown as Tx;
+
+export async function getTeam(worldId: string, userId: string): Promise<TeamDto> {
+  const m = await member(worldId, userId);
+  const c = await requireCompany(m.id);
+  return team.teamDto(asTx, await worldCtx(worldId), c);
+}
+
+type TeamAction =
+  | { type: 'post'; role: EmployeeRole; contract: ContractType; channel: HiringChannel; salaryCents: number; title: string }
+  | { type: 'closePosting'; id: string }
+  | { type: 'interview'; id: string; questions: InterviewQuestion[] }
+  | { type: 'offer'; id: string; salaryCents: number; contract: ContractType }
+  | { type: 'acceptCounter'; id: string }
+  | { type: 'reject'; id: string }
+  | { type: 'terminate'; id: string }
+  | { type: 'raise'; id: string; salaryCents: number };
+
+export async function teamAction(worldId: string, userId: string, a: TeamAction): Promise<string> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    switch (a.type) {
+      case 'post':
+        await team.createPosting(tx, ctx, c, a);
+        return `Die Stellenanzeige „${a.title}“ ist online. Bewerbungen kommen in den nächsten Tagen.`;
+      case 'closePosting':
+        await team.closePosting(tx, c, a.id);
+        return 'Die Anzeige wurde geschlossen.';
+      case 'interview':
+        await team.interview(tx, ctx, c, a.id, a.questions);
+        return 'Das Gespräch ist geführt – deine Einschätzung steht in der Bewerbung.';
+      case 'offer':
+        return (await team.offer(tx, ctx, c, a.id, a.salaryCents, a.contract)).message;
+      case 'acceptCounter':
+        return (await team.acceptCounter(tx, ctx, c, a.id)).message;
+      case 'reject':
+        await team.rejectApplicant(tx, ctx, c, a.id);
+        return 'Absage versendet.';
+      case 'terminate':
+        return team.terminate(tx, ctx, c, a.id);
+      case 'raise':
+        return team.raise(tx, ctx, c, a.id, a.salaryCents);
+    }
+  });
+}
+
+// ---------------------------------------------------------------- Website
+async function webContext(tx: Tx, c: Company, gameDay: number) {
+  const t = await team.teamFor(tx, c, gameDay);
+  const ci = await city(c.headquartersCityId);
+  return { devBonus: t.effects.webQuality, awareness: awareness(c.industryId, n(c.marketingMonthlyCents) + t.effects.marketingEquivalentCents) * (0.5 + c.reputation / 1000), purchasingPower: ci.purchasingPower };
+}
+
+export async function getWebsite(worldId: string, userId: string): Promise<WebsiteDto> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    const w = await webContext(tx, c, ctx.gameDay);
+    return web.websiteDto(tx, ctx, c, w.devBonus, w.awareness, w.purchasingPower);
+  });
+}
+
+type WebAction = { type: 'save'; config: WebsiteConfig; hosting: HostingPlan } | { type: 'domain'; label: string } | { type: 'publish' } | { type: 'unpublish' };
+
+export async function websiteAction(worldId: string, userId: string, a: WebAction): Promise<string> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    if (c.status !== 'ACTIVE' && c.status !== 'FOUNDED') throw conflict('Erst nach der Gründung möglich.');
+    const w = await webContext(tx, c, ctx.gameDay);
+    switch (a.type) {
+      case 'save': {
+        const saved = await web.saveWebsite(tx, ctx, c, a.config, a.hosting, w.devBonus);
+        return `Gespeichert. Qualitätswert: ${saved.score}/100.`;
+      }
+      case 'domain':
+        return `Die Domain ${await web.registerDomain(tx, ctx, c, a.label)} ist für dich registriert.`;
+      case 'publish':
+        return `Die Website ist online (Qualität ${await web.publishWebsite(tx, ctx, c, w.devBonus)}/100).`;
+      case 'unpublish':
+        await web.unpublishWebsite(tx, ctx, c);
+        return 'Die Website ist offline. Hosting und Domain werden nicht mehr berechnet.';
+    }
+  });
+}
+
+// ---------------------------------------------------------------- Standort & Bau
+export async function getBuild(worldId: string, userId: string): Promise<BuildDto> {
+  const m = await member(worldId, userId);
+  const c = await requireCompany(m.id);
+  return build.buildDto(asTx, await worldCtx(worldId), c);
+}
+
+type BuildAction =
+  | { type: 'rent'; listingId: string }
+  | { type: 'leave' }
+  | { type: 'create'; projectType: ProjectType; size: number; standard: 0 | 1 | 2; contractors: number }
+  | { type: 'discount'; quoteId: string; bp: number }
+  | { type: 'award'; quoteId: string }
+  | { type: 'cancel'; projectId: string }
+  | { type: 'accept'; projectId: string }
+  | { type: 'minderung'; projectId: string }
+  | { type: 'fix'; projectId: string };
+
+export async function buildAction(worldId: string, userId: string, a: BuildAction): Promise<string> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    if (c.status !== 'ACTIVE' && c.status !== 'FOUNDED') throw conflict('Erst nach der Gründung möglich.');
+    switch (a.type) {
+      case 'rent':
+        return build.rentPremises(tx, ctx, c, a.listingId);
+      case 'leave':
+        return build.leavePremises(tx, ctx, c);
+      case 'create': {
+        await build.createProject(tx, ctx, c, { type: a.projectType, size: a.size, standard: a.standard, contractors: a.contractors });
+        return `Anfragen an ${a.contractors} Betriebe verschickt. Die Angebote kommen in den nächsten Tagen per Post.`;
+      }
+      case 'discount':
+        return (await build.requestDiscount(tx, ctx, c, a.quoteId, a.bp)).message;
+      case 'award':
+        return build.awardQuote(tx, ctx, c, a.quoteId);
+      case 'cancel':
+        await build.cancelProject(tx, ctx, c, a.projectId);
+        return 'Die Ausschreibung wurde zurückgezogen.';
+      case 'accept':
+        return build.acceptProject(tx, ctx, c, a.projectId, 'ACCEPT');
+      case 'minderung':
+        return build.acceptProject(tx, ctx, c, a.projectId, 'MINDERUNG');
+      case 'fix':
+        return build.demandFix(tx, ctx, c, a.projectId);
     }
   });
 }

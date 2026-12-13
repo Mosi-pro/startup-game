@@ -31,6 +31,13 @@ export interface CompanyDto {
   demandBoostFactor: number;
   /** Letzter Tag des TV-Effekts (falls aktiv) */
   demandBoostUntilDay: number | null;
+  /** Standort */
+  premises: { kind: string; label: string; name: string | null; sqm: number; rentCents: number; withVat: boolean; workplaces: number; locationBp: number; depositCents: number };
+  capacityBonusBp: number;
+  employerNumber: string | null;
+  bgRegistered: boolean;
+  /** Aktive Mitarbeiter (ohne Gründer) */
+  staffCount: number;
   market: {
     grossMarginBp: number;
     regulation: number;
@@ -64,6 +71,11 @@ export interface GameStateDto {
   activeOrders: number;
   /** TV-Show: Es gibt etwas zu tun (Drehtag erreicht oder Show läuft) */
   pitchAction: boolean;
+  /** Neue, noch nicht gesichtete Bewerbungen */
+  newApplicants: number;
+  /** Bauprojekte, bei denen eine Entscheidung ansteht (Angebote da, Abnahme) */
+  projectActions: number;
+  websitePublished: boolean;
 }
 
 export interface BankTxDto {
@@ -101,7 +113,7 @@ export interface CaseDto {
 
 export interface FilingDto {
   id: string;
-  taxType: 'UST_VA' | 'UST_JAHR' | 'EST' | 'KST' | 'GEWST';
+  taxType: 'UST_VA' | 'UST_JAHR' | 'EST' | 'KST' | 'GEWST' | 'LOHNSTEUER';
   year: number;
   period: number;
   label: string;
@@ -228,4 +240,165 @@ export interface TvPitchDto {
     dealStakeBp: number | null;
     canStart: boolean;
   } | null;
+}
+
+// ---------------------------------------------------------------------------
+// Personal
+// ---------------------------------------------------------------------------
+
+export interface EmployeeDto {
+  id: string;
+  name: string;
+  age: number;
+  role: string;
+  roleLabel: string;
+  contract: string;
+  contractLabel: string;
+  /** Leistung, wie das Team sie erlebt (gerundet auf 5) */
+  skillShown: number;
+  morale: number;
+  moraleLabel: string;
+  salaryCents: number;
+  totalCostCents: number;
+  netCents: number;
+  status: 'UPCOMING' | 'ACTIVE' | 'NOTICE' | 'LEFT';
+  startGameDay: number;
+  probationEndGameDay: number;
+  endGameDay: number | null;
+  leaveReason: string | null;
+  sick: boolean;
+  traitText: string;
+  marketSalaryCents: number;
+}
+
+export interface JobPostingDto {
+  id: string;
+  role: string;
+  roleLabel: string;
+  contract: string;
+  title: string;
+  channel: string;
+  channelLabel: string;
+  salaryCents: number;
+  status: 'OPEN' | 'CLOSED';
+  createdGameDay: number;
+  closesGameDay: number;
+  applicantsCount: number;
+}
+
+export interface ApplicantDto {
+  id: string;
+  postingId: string;
+  role: string;
+  roleLabel: string;
+  name: string;
+  age: number;
+  degree: string;
+  experienceYears: number;
+  estLow: number;
+  estHigh: number;
+  interviewed: boolean;
+  salaryWishCents: number | null;
+  noticeDays: number;
+  notes: string[];
+  status: 'NEW' | 'INTERVIEWED' | 'OFFERED' | 'HIRED' | 'REJECTED' | 'WITHDRAWN';
+  appliedGameDay: number;
+  expiresGameDay: number;
+  offerSalaryCents: number | null;
+  offerContract: string | null;
+  counterCents: number | null;
+  log: { by: 'PLAYER' | 'APPLICANT' | 'SYSTEM'; gameDay: number; text: string }[];
+}
+
+export interface TeamDto {
+  employees: EmployeeDto[];
+  postings: JobPostingDto[];
+  applicants: ApplicantDto[];
+  workplaces: number;
+  workplacesUsed: number;
+  monthlyCostCents: number;
+  effects: { capacityFactor: number; productivity: number; requestFactor: number; marketingEquivalentCents: number; serviceRepPerDay: number; webQuality: number };
+  marketSalaries: Record<string, number>;
+  employerNumber: string | null;
+  employerNumberPending: boolean;
+  bgRegistered: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Website
+// ---------------------------------------------------------------------------
+
+export interface WebsiteDto {
+  config: import('./web.js').WebsiteConfig;
+  hosting: import('./web.js').HostingPlan;
+  domain: string | null;
+  published: boolean;
+  publishedGameDay: number | null;
+  score: number;
+  quality: import('./web.js').QualityItem[];
+  legalGaps: string[];
+  onlineFit: number;
+  monthlyCostCents: number;
+  stats: { visitsMonth: number; ordersMonth: number; returnsMonth: number; revenueMonthCents: number; abmahnungen: number };
+  expectedOrdersPerDay: number;
+  takenDomains: string[];
+  /** Bonus durch Web-Entwickler im Team (fließt in die Qualität ein) */
+  devBonus: number;
+}
+
+// ---------------------------------------------------------------------------
+// Standort & Bau
+// ---------------------------------------------------------------------------
+
+export interface QuoteDto {
+  id: string;
+  contractorName: string;
+  stars: number;
+  reviews: number;
+  status: string;
+  arrivesGameDay: number;
+  priceNetCents: number;
+  durationDays: number;
+  validUntilGameDay: number;
+  plan: [number, number, number];
+  warrantyYears: number;
+  notes: string;
+  declined: boolean;
+  declineReason: string | null;
+  discountAsked: boolean;
+  discountBp: number;
+}
+
+export interface ProjectDto {
+  id: string;
+  type: string;
+  typeLabel: string;
+  title: string;
+  size: number;
+  standard: number;
+  status: 'QUOTING' | 'PERMIT' | 'BUILDING' | 'ACCEPTANCE' | 'DEFECTS' | 'DONE' | 'CANCELLED';
+  referenceCostCents: number;
+  contractNetCents: number;
+  paidNetCents: number;
+  contractorName: string | null;
+  createdGameDay: number;
+  startGameDay: number | null;
+  plannedEndGameDay: number | null;
+  finishedGameDay: number | null;
+  acceptanceDueGameDay: number | null;
+  progressPct: number;
+  defects: string[];
+  quotes: QuoteDto[];
+  log: { gameDay: number; text: string }[];
+  effectText: string;
+}
+
+export interface BuildDto {
+  premises: CompanyDto['premises'];
+  fitting: string;
+  fittingLabel: string;
+  listings: import('./build.js').PremisesListing[];
+  projects: ProjectDto[];
+  capacityBonusBp: number;
+  workplacesBonus: number;
 }

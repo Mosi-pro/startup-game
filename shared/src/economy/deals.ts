@@ -85,6 +85,12 @@ export interface DealRequestInput {
   marketingMonthlyCents: number;
   gameDay: number;
   openRequests: number;
+  /** Vertrieb im Team, Website (Standard 1) */
+  requestFactor?: number;
+  /** Höhere Budgets durch professionellen Vertrieb (Basispunkte) */
+  budgetBonusBp?: number;
+  /** Kapazitätsfaktor (größere Firmen bekommen größere Aufträge) */
+  capacityFactor?: number;
 }
 
 export interface DealRequest {
@@ -124,7 +130,7 @@ export function minDeliveryDays(industryId: string, units: number) {
 export function maybeGenerateRequest(i: DealRequestInput): DealRequest | null {
   if (i.openRequests >= MAX_OPEN_REQUESTS) return null;
   const rng = seededRng('deal', i.companyId, i.gameDay);
-  if (rng() >= requestChance(i.industryId, i.reputation, i.marketingMonthlyCents)) return null;
+  if (rng() >= Math.min(0.6, requestChance(i.industryId, i.reputation, i.marketingMonthlyCents) * (i.requestFactor ?? 1))) return null;
 
   const cat = INDUSTRIES.find((x) => x.id === i.industryId)?.category ?? 'DIENSTLEISTUNG';
   const b2b = B2B_CATEGORIES.has(cat);
@@ -141,13 +147,13 @@ export function maybeGenerateRequest(i: DealRequestInput): DealRequest | null {
   }
 
   const eco = industryEconomics(i.industryId);
-  const cap = capacityPerDay(i.industryId);
+  const cap = capacityPerDay(i.industryId) * Math.max(1, Math.sqrt(i.capacityFactor ?? 1));
   const units = Math.max(1, Math.round(cap * between(p.volumeDays, rng())));
   const market = referencePriceCents(i.industryId, i.purchasingPower);
   // Großabnehmer erwarten Mengenrabatt; guter Ruf erhöht die Zahlungsbereitschaft
   const volumeDiscount = 1 - Math.min(0.15, 0.04 * Math.log10(1 + units / Math.max(1, cap)));
   const repBonus = 0.94 + (Math.max(0, Math.min(1000, i.reputation)) / 1000) * 0.14;
-  const budget = Math.max(100, Math.round(market * between(p.budgetFactor, rng()) * volumeDiscount * repBonus));
+  const budget = Math.max(100, Math.round(market * between(p.budgetFactor, rng()) * volumeDiscount * repBonus * (1 + (i.budgetBonusBp ?? 0) / 10000)));
   const opening = Math.max(100, Math.round((budget * between(p.openingFactor, rng())) / 10) * 10);
   const minDays = minDeliveryDays(i.industryId, units);
   const maxDeliveryDays = Math.max(minDays + 1, Math.round(minDays * between(p.deliverySlack, rng())));

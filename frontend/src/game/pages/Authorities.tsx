@@ -15,6 +15,9 @@ const AUTH_NAME: Record<string, string> = {
   IHK: 'IHK',
   BANK: 'Bank',
   KRANKENKASSE: 'Krankenkasse',
+  ARBEITSAGENTUR: 'Arbeitsagentur',
+  BERUFSGENOSSENSCHAFT: 'Berufsgenossenschaft',
+  BAUAMT: 'Bauamt',
 };
 const STATUS: Record<CaseDto['status'], [string, 'ok' | 'warn' | 'danger' | 'info' | 'off']> = {
   WAITING_PLAYER: ['Deine Eingabe nötig', 'warn'],
@@ -82,6 +85,12 @@ function Fragebogen({ kase, onDone }: { kase: CaseDto; onDone: () => void }) {
   );
 }
 
+const QUICK: Record<string, string> = {
+  TRANSPARENZREGISTER: 'Meldung abgeben',
+  BG_ANMELDUNG: 'Unternehmen anmelden',
+  BAUANTRAG_NACHREICHUNG: 'Unterlagen nachreichen',
+};
+
 export function Authorities() {
   const g = useGame();
   const cases = useAsync(() => api<{ cases: CaseDto[] }>('GET', `/worlds/${g.worldId}/game/cases`).then((r) => r.cases), [g.worldId, g.dayTick]);
@@ -90,7 +99,13 @@ export function Authorities() {
   const today = g.state.gameDay;
 
   const quickSubmit = async (k: CaseDto) => {
-    const r = await api<{ message: string }>('POST', `/worlds/${g.worldId}/game/cases/${k.id}/submit`, {});
+    let r: { message: string };
+    try {
+      r = await api<{ message: string }>('POST', `/worlds/${g.worldId}/game/cases/${k.id}/submit`, {});
+    } catch (e) {
+      setMsg((e as Error).message);
+      return;
+    }
     setMsg(r.message);
     await cases.reload();
     await g.reload();
@@ -102,7 +117,7 @@ export function Authorities() {
 
   return (
     <div className="gpage">
-      <PageHeader title="Behörden" subtitle="Gewerbeamt, Notar, Registergericht, Finanzamt, IHK und Transparenzregister" />
+      <PageHeader title="Behörden" subtitle="Gewerbeamt, Notar, Registergericht, Finanzamt, IHK, Arbeitsagentur, Berufsgenossenschaft, Bauamt und Transparenzregister" />
       {msg && <Alert kind="success">{msg}</Alert>}
       {!g.state.company && <Alert kind="info">Noch keine Vorgänge. Sie entstehen mit der Gründung deines Unternehmens.</Alert>}
 
@@ -126,9 +141,9 @@ export function Authorities() {
                     Ausfüllen
                   </button>
                 )}
-                {(k.status === 'WAITING_PLAYER' || k.status === 'OVERDUE') && k.kind === 'TRANSPARENZREGISTER' && (
+                {(k.status === 'WAITING_PLAYER' || k.status === 'OVERDUE') && QUICK[k.kind] && (
                   <button className="btn btn--primary btn--sm" onClick={() => void quickSubmit(k)}>
-                    Meldung abgeben
+                    {QUICK[k.kind]}
                   </button>
                 )}
               </li>
