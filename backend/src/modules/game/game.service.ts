@@ -16,6 +16,10 @@ import {
   type WebsiteConfig,
   type WebsiteDto,
   type InventoryDto,
+  type FinanceDto,
+  type GrantProgram,
+  type LoanKind,
+  type LoanPurpose,
   type CustomerDealDto,
   type PlayerOffer,
   type TvPitchDto,
@@ -45,6 +49,10 @@ import * as team from '../../game/economy/team.js';
 import * as web from '../../game/economy/website.js';
 import * as build from '../../game/economy/build.js';
 import * as stock from '../../game/economy/inventory.js';
+import * as financeLib from '../../game/economy/finance.js';
+
+type LoanApplyInput = { kind: LoanKind; purpose: LoanPurpose; amountCents: number; termMonths: number; planProfitCents: number; collateralCents: number; personalGuarantee: boolean };
+type GrantApplyInput = { program: GrantProgram; measure?: string; plannedCents?: number; planProfitCents?: number };
 
 /** Weltkontext inkl. aktuellem Spieltag (aus der laufenden Uhr, sonst aus der DB). */
 async function worldCtx(worldId: string): Promise<WorldCtx & { status: string; difficulty: string }> {
@@ -178,6 +186,7 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
   const inv = company ? await prisma.inventory.findUnique({ where: { companyId: company.id } }) : null;
   const overdueInvoices = company ? await prisma.purchaseOrder.count({ where: { companyId: company.id, status: 'DELIVERED', dueGameDay: { lt: ctx.gameDay } } }) : 0;
   const stockAlert: 'EMPTY' | 'LOW' | null = !inv ? null : inv.stockUnits <= 0 ? 'EMPTY' : inv.stockUnits <= inv.reorderPoint ? 'LOW' : null;
+  const fin = company ? await financeLib.financeAlerts(prisma as unknown as Tx, company) : { count: 0, insolvencyStatus: null };
   const pitchAction = !!lastPitch && (lastPitch.status === 'IN_SHOW' || (lastPitch.status === 'INVITED' && lastPitch.recordingGameDay != null && ctx.gameDay >= lastPitch.recordingGameDay));
   return {
     gameDay: ctx.gameDay,
@@ -202,6 +211,9 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     stocked: !!inv,
     stockAlert,
     overdueSupplierInvoices: overdueInvoices,
+    financeAlerts: fin.count,
+    illiquid: company?.illiquidSinceDay != null,
+    insolvencyStatus: fin.insolvencyStatus,
   };
 }
 
@@ -625,6 +637,56 @@ export async function inventoryAction(worldId: string, userId: string, a: StockA
         return stock.payInvoice(tx, ctx, c, a.id);
       case 'settings':
         return stock.updateSettings(tx, ctx, c, a);
+    }
+  });
+}
+
+// ---------------- Finanzierung ----------------
+export async function getFinance(worldId: string, userId: string): Promise<FinanceDto> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => financeLib.financeDto(tx, ctx, await requireCompany(m.id, tx)));
+}
+
+type FinanceAction =
+  | ({ type: 'loanApply' } & LoanApplyInput)
+  | { type: 'loanInterview'; id: string; answers: Record<string, string> }
+  | { type: 'loanAccept'; id: string }
+  | { type: 'loanWithdraw'; id: string }
+  | { type: 'loanPay'; id: string; amountCents: number }
+  | ({ type: 'grantApply' } & GrantApplyInput)
+  | { type: 'grantImplement'; id: string }
+  | { type: 'grantProof'; id: string }
+  | { type: 'insolvencyFile' }
+  | { type: 'insolvencyPlan'; contributionCents: number }
+  | { type: 'insolvencyLiquidate' };
+
+export async function financeAction(worldId: string, userId: string, a: FinanceAction): Promise<string> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    switch (a.type) {
+      case 'loanApply':
+        return (await financeLib.applyLoan(tx, ctx, c, a)).message;
+      case 'loanInterview':
+        return financeLib.loanInterview(tx, ctx, c, a.id, a.answers);
+      case 'loanAccept':
+        return financeLib.acceptLoan(tx, ctx, c, a.id);
+      case 'loanWithdraw':
+        return financeLib.withdrawLoan(tx, ctx, c, a.id);
+      case 'loanPay':
+        return financeLib.payLoan(tx, ctx, c, a.id, a.amountCents);
+      case 'grantApply':
+        return (await financeLib.applyGrant(tx, ctx, c, a)).message;
+      case 'grantImplement':
+        return financeLib.implementGrant(tx, ctx, c, a.id);
+      case 'grantProof':
+        return financeLib.submitGrantProof(tx, ctx, c, a.id);
+      case 'insolvencyFile':
+        return (await financeLib.fileInsolvency(tx, ctx, c)).message;
+      case 'insolvencyPlan':
+        return financeLib.submitInsolvencyPlan(tx, ctx, c, a.contributionCents);
+      case 'insolvencyLiquidate':
+        return financeLib.consentLiquidation(tx, ctx, c);
     }
   });
 }

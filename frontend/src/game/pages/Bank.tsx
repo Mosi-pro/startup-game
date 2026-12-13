@@ -24,6 +24,10 @@ const CATEGORY: Record<string, string> = {
   STARTKAPITAL: 'Startguthaben',
   LEBENSHALTUNG: 'Lebenshaltung',
   KRANKENVERSICHERUNG: 'Krankenversicherung',
+  KREDIT: 'Kredit',
+  TILGUNG: 'Zins & Tilgung',
+  FOERDERUNG: 'Fördermittel',
+  WARENEINKAUF: 'Wareneinkauf',
 };
 
 export function BankPage() {

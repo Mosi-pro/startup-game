@@ -3,6 +3,11 @@ import {
   caseSubmitSchema,
   discountSchema,
   inventorySettingsSchema,
+  loanApplySchema,
+  loanInterviewSchema,
+  amountSchema,
+  grantApplySchema,
+  insolvencyPlanSchema,
   purchaseOrderSchema,
   domainSchema,
   interviewSchema,
@@ -230,4 +235,42 @@ gameRouter.post<I>('/inventory/orders/:iid/pay', async (req, res) => {
 });
 gameRouter.post<P>('/inventory/settings', async (req, res) => {
   res.json({ message: await svc.inventoryAction(req.params.id, uid(req), { type: 'settings', ...parseBody(inventorySettingsSchema, req.body) }) });
+});
+
+// ---------------- Finanzierung: Kredit, Fördermittel, Insolvenz ----------------
+gameRouter.get<P>('/finance', async (req, res) => {
+  res.json(await svc.getFinance(req.params.id, uid(req)));
+});
+gameRouter.post<P>('/finance/loans', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'loanApply', ...parseBody(loanApplySchema, req.body) }) });
+});
+gameRouter.post<I>('/finance/loans/:iid/interview', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'loanInterview', id: req.params.iid, ...parseBody(loanInterviewSchema, req.body) }) });
+});
+gameRouter.post<I>('/finance/loans/:iid/accept', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'loanAccept', id: req.params.iid }) });
+});
+gameRouter.post<I>('/finance/loans/:iid/withdraw', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'loanWithdraw', id: req.params.iid }) });
+});
+gameRouter.post<I>('/finance/loans/:iid/pay', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'loanPay', id: req.params.iid, ...parseBody(amountSchema, req.body) }) });
+});
+gameRouter.post<P>('/finance/grants', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'grantApply', ...parseBody(grantApplySchema, req.body) }) });
+});
+gameRouter.post<I>('/finance/grants/:iid/implement', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'grantImplement', id: req.params.iid }) });
+});
+gameRouter.post<I>('/finance/grants/:iid/proof', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'grantProof', id: req.params.iid }) });
+});
+gameRouter.post<P>('/finance/insolvency', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'insolvencyFile' }) });
+});
+gameRouter.post<P>('/finance/insolvency/plan', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'insolvencyPlan', ...parseBody(insolvencyPlanSchema, req.body) }) });
+});
+gameRouter.post<P>('/finance/insolvency/liquidate', async (req, res) => {
+  res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'insolvencyLiquidate' }) });
 });

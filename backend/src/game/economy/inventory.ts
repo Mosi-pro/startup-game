@@ -25,6 +25,7 @@ import type { Company, Inventory, PurchaseOrder } from '../../generated/prisma/c
 import { badRequest, conflict, notFound } from '../../http/errors.js';
 import { addStat, eur, fmtDay, gameDate, moveBusiness, n, sendLetter, tryDebitBusiness } from './core.js';
 import type { WorldCtx } from './taxes.js';
+import { activeInsolvency } from './insolvencyGuard.js';
 
 type Co = Pick<Company, 'id' | 'name' | 'industryId' | 'headquartersCityId' | 'kleinunternehmer' | 'ownerMemberId' | 'operatingSinceDay' | 'status'> & { grossMarginBp?: number };
 
@@ -246,7 +247,8 @@ export async function runInventoryDay(tx: Tx, ctx: WorldCtx, c: Co) {
   }
 
   // 2) Fällige Lieferantenrechnungen, Mahnwesen
-  const open = await tx.purchaseOrder.findMany({ where: { companyId: c.id, status: 'DELIVERED', dueGameDay: { lte: ctx.gameDay } } });
+  const frozen = !!(await activeInsolvency(tx, c.id));
+  const open = frozen ? [] : await tx.purchaseOrder.findMany({ where: { companyId: c.id, status: 'DELIVERED', dueGameDay: { lte: ctx.gameDay } } });
   for (const o of open) {
     if (await payOrder(tx, ctx, c, o, false)) continue;
     const overdue = ctx.gameDay - (o.dueGameDay ?? ctx.gameDay);

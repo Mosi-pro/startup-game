@@ -47,6 +47,12 @@ export function Cockpit() {
     tasks.push({ key: 'deals', title: `${g.state.openDealRequests} Kundenanfrage${g.state.openDealRequests > 1 ? 'n' : ''}`, detail: 'Verhandeln, annehmen oder absagen', due: null, to: `${base}/auftraege`, tone: 'info' });
   if (g.state.stockAlert)
     tasks.push({ key: 'stock', title: g.state.stockAlert === 'EMPTY' ? 'Lager leer' : 'Bestand knapp', detail: g.state.stockAlert === 'EMPTY' ? 'Ohne Ware keine Verkäufe – jetzt nachbestellen' : 'Meldebestand erreicht, Nachschub prüfen', due: null, to: `${base}/lager`, tone: g.state.stockAlert === 'EMPTY' ? 'danger' : 'warn' });
+  if (g.state.insolvencyStatus)
+    tasks.push({ key: 'insolvency', title: 'Insolvenzverfahren läuft', detail: g.state.insolvencyStatus === 'OPENED' ? 'Insolvenzplan vorlegen oder Abwicklung zustimmen' : 'Vorläufige Verwaltung / Gläubigerabstimmung', due: null, to: `${base}/finanzierung?tab=insolvenz`, tone: 'danger' });
+  else if (g.state.illiquid)
+    tasks.push({ key: 'illiquid', title: 'Zahlungsunfähig', detail: 'Lücke schließen (Einlage, Kredit) oder Insolvenzantrag prüfen', due: null, to: `${base}/finanzierung?tab=insolvenz`, tone: 'danger' });
+  if (g.state.financeAlerts > (g.state.illiquid || g.state.insolvencyStatus ? 1 : 0))
+    tasks.push({ key: 'finance', title: 'Finanzierung: Handlung nötig', detail: 'Kreditgespräch, Kreditangebot oder Förderantrag wartet', due: null, to: `${base}/finanzierung`, tone: 'warn' });
   if (g.state.overdueSupplierInvoices > 0)
     tasks.push({ key: 'supinv', title: `${g.state.overdueSupplierInvoices} überfällige Lieferantenrechnung(en)`, detail: 'Sonst droht ein Lieferstopp', due: null, to: `${base}/lager`, tone: 'danger' });
   if (g.state.newApplicants > 0)

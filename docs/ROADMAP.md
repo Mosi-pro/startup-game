@@ -47,6 +47,9 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] Gewerbeflächen mieten, Handwerkerangebote für Renovierung/Umbau/Erweiterung/Ausstattung, Bauantrag, Bauabnahme
 - [x] Einkauf & Lager: Lieferantenvergleich, Bestellungen, Lieferverzug, Eingangsrechnungen, Mahnungen, Nachbestellautomatik, Verderb, Inventur
 - [x] Auto-Bremse: Zeitraffer hält bei wichtigen Ereignissen an
+- [x] Bankkredit mit Kreditgespräch (Hausbank, KfW, Bürgschaftsbank), Tilgung, Kündigung, SCHUFA
+- [x] Fördermittel: Gründungszuschuss, Digitalbonus, Beratungsförderung mit Verwendungsnachweis und Rückforderung
+- [x] Zahlungsunfähigkeit, Insolvenzantragspflicht, Insolvenzverfahren mit Plan oder Abwicklung
 
 Als Nächstes: Mitarbeiter und Lohnabrechnung (Sozialversicherung, Lohnsteuer), Geschäftsführergehalt und Gewinnausschüttung, Buchung in die doppelte Buchführung, Familie und Investoren, Betriebsprüfung, Insolvenz.
 

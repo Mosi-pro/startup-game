@@ -131,3 +131,25 @@ Betrifft Warenbranchen (Hardware, E-Commerce, Einzelhandel, Großhandel, Konsumg
 ## Auto-Bremse
 
 Läuft der Zeitraffer (x50–x360) und es kommt eine Mahnung, Aufforderung, Warnung, eine neue Kundenanfrage oder Bewerbung, stoppt die Uhr am Ende dieses Spieltags auf x1. Welt-Besitzer und -Admins können die Bremse in der Zeitleiste abschalten.
+
+## Bankkredit
+
+- Arten: Hausbank-Darlehen (5.000–500.000 €, 12–84 Monate), KfW-Gründerkredit StartGeld (bis 125.000 €, Unternehmen bis 5 Jahre, 12 Monate tilgungsfrei, 80 % Haftungsfreistellung), Darlehen mit Ausfallbürgschaft (80 % Bürgschaft, 1,5 % einmalig + 1 % p. a.).
+- Ablauf: Antrag → Unterlagenprüfung (5 Tage, KfW +7) → Kreditgespräch (3 Fragen, 14 Tage Zeit) → Entscheidung (4 Tage, Bürgschaftsbank +10) → Angebot (14 Tage gültig) → Unterschrift und Auszahlung.
+- Rating aus: Alter des Unternehmens, Kapitaldienstfähigkeit (Ø-Gewinn der letzten 3 Monate bzw. Plan mit 50 % Abschlag), Kreditsumme zum Umsatz, Eigenmittel, Überziehung, überfällige Zahlungen, SCHUFA, Sicherheiten, Bürgschaft, Gesprächsantworten. Rating A–E bestimmt Zins (Basis + bis zu 7,2 Prozentpunkte) und Entscheidung (Zusage / halber Betrag / Ablehnung).
+- Raten am Monatsersten (Annuität, Zinsen und Bürgschaftsprovision sind Aufwand). Geplatzte Rate: 3 € Rücklastschrift, Mahnung; bei zwei Raten Rückstand fristlose Kündigung, 14 Tage später Verwertung: Festgeld, dann Inanspruchnahme aus Bürgschaft bzw. persönliche Haftung des Einzelkaufmanns, SCHUFA-Eintrag.
+- Sondertilgung jederzeit gegen 1 % Vorfälligkeitsentschädigung.
+
+## Fördermittel
+
+- Gründungszuschuss: Antrag bis 90 Tage nach Geschäftsaufnahme; IHK prüft, ob der geplante Monatsgewinn den Lebensunterhalt deckt und realistisch ist; Ermessen; 6 × (1.300 € + 300 €) aufs Privatkonto; Rückforderung bei Betriebseinstellung im Förderzeitraum.
+- Digitalbonus: Warenwirtschaft (+4 % Kapazität), CRM (+3 % Kapazität, +15 Ruf) oder IT-Sicherheit (+10 Ruf); 50 % Zuschuss bis 10.000 €. Erst nach Bewilligung beginnen, sonst Ablehnung. 90 Tage Umsetzung, 30 Tage für den Verwendungsnachweis, Auszahlung nach Prüfung (mindert den Aufwand). 12 Monate Zweckbindung, Rückforderung mit 6 % Zinsen.
+- Beratungsförderung (BAFA): 3.200 € Beraterhonorar, 50 % Zuschuss; der Beratungsbericht wertet die eigenen Zahlen aus.
+
+## Zahlungsunfähigkeit & Insolvenz
+
+- Zahlungsunfähig, wenn fällige Verbindlichkeiten (überfällige Steuern/Abgaben, Lieferantenrechnungen, Kreditrückstände, gekündigte Kredite, Überziehung über 5.000 €) zu mindestens 10 % nicht gedeckt sind.
+- UG/GmbH: Antragspflicht binnen 21 Tagen; danach zählt jeder Tag als Verschleppung (Haftung bis 30 % der Forderungen, Geldstrafe in Tagessätzen). Nach 60 Tagen stellt ein Gläubiger (Finanzamt, Krankenkasse, Bank) selbst den Antrag.
+- Antrag → vorläufige Verwaltung (Betrieb läuft, keine Vollstreckung, keine Mahnungen, Kredite gekündigt) → Gutachten nach 24 Tagen: Masse (Guthaben, 50 % Lagerwert, 80 % offene Kundenforderungen, Mietkaution) gegen Kosten (3.000 € + 10 % der Masse).
+- Masse reicht nicht: Abweisung mangels Masse, Auflösung. Sonst Eröffnung, Betrieb ruht, 30 Tage für einen Insolvenzplan: Eigenbeitrag vom Privatkonto erhöht die Quote; Gläubiger stimmen nach 14 Tagen ab (sicher bei Planquote ≥ 20 % und mindestens 2 Prozentpunkte über der Zerschlagungsquote). Angenommen: Restschulden erlassen, Unternehmen arbeitet weiter (−120 Ruf). Abgelehnt oder kein Plan: Abwicklung.
+- Einzelkaufmann haftet bei Abwicklung mit dem Privatkonto für die Restschulden. Nach der Auflösung kann ein neues Unternehmen gegründet werden.

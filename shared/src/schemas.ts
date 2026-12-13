@@ -192,3 +192,23 @@ export const inventorySettingsSchema = z.object({
   supplierKey: z.string().min(1).max(8),
 });
 export const autoSlowdownSchema = z.object({ autoSlowdown: z.boolean() });
+
+// ---------------- Finanzierung ----------------
+export const loanApplySchema = z.object({
+  kind: z.enum(['BANK', 'KFW', 'BUERGSCHAFT']),
+  purpose: z.enum(['INVESTITION', 'BETRIEBSMITTEL', 'WARENLAGER', 'UMSCHULDUNG']),
+  amountCents: z.number().int().min(100_000).max(100_000_000),
+  termMonths: z.number().int().min(6).max(120),
+  planProfitCents: z.number().int().min(-10_000_000).max(100_000_000),
+  collateralCents: z.number().int().min(0).max(100_000_000),
+  personalGuarantee: z.boolean(),
+});
+export const loanInterviewSchema = z.object({ answers: z.record(z.string().max(20), z.string().max(20)) });
+export const amountSchema = z.object({ amountCents: z.number().int().min(100).max(100_000_000) });
+export const grantApplySchema = z.object({
+  program: z.enum(['GRUENDUNGSZUSCHUSS', 'DIGITALBONUS', 'BERATUNG']),
+  measure: z.string().max(20).optional(),
+  plannedCents: z.number().int().min(0).max(10_000_000).optional(),
+  planProfitCents: z.number().int().min(-10_000_000).max(100_000_000).optional(),
+});
+export const insolvencyPlanSchema = z.object({ contributionCents: z.number().int().min(0).max(100_000_000) });

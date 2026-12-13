@@ -80,6 +80,10 @@ export interface GameStateDto {
   stocked: boolean;
   stockAlert: 'EMPTY' | 'LOW' | null;
   overdueSupplierInvoices: number;
+  /** Finanzierung: offene Kreditangebote/Gespräche, Zahlungsunfähigkeit, laufendes Insolvenzverfahren */
+  financeAlerts: number;
+  illiquid: boolean;
+  insolvencyStatus: string | null;
 }
 
 export interface BankTxDto {
@@ -449,4 +453,96 @@ export interface InventoryDto {
   orders: PurchaseOrderDto[];
   spoilagePerDay: number;
   openPayablesCents: number;
+}
+
+// ---------------- Finanzierung ----------------
+export interface LoanDto {
+  id: string;
+  kind: 'BANK' | 'KFW' | 'BUERGSCHAFT';
+  purpose: string;
+  lenderName: string;
+  status: 'REQUESTED' | 'INTERVIEW' | 'OFFERED' | 'ACTIVE' | 'REPAID' | 'DEFAULTED' | 'REJECTED' | 'DECLINED' | 'TERMINATED';
+  requestedCents: number;
+  principalCents: number;
+  outstandingCents: number;
+  interestRateBp: number;
+  termMonths: number;
+  graceMonths: number;
+  monthlyPaymentCents: number;
+  collateralCents: number;
+  personalGuarantee: boolean;
+  requestedGameDay: number;
+  interviewGameDay: number | null;
+  decisionGameDay: number | null;
+  offerValidUntil: number | null;
+  startGameDay: number | null;
+  paidMonths: number;
+  arrearsCents: number;
+  missedPayments: number;
+  terminatedGameDay: number | null;
+  score: number | null;
+  rating: string | null;
+  reasons: { text: string; points: number }[];
+  answers: Record<string, string> | null;
+  rejectReason: string | null;
+}
+
+export interface GrantDto {
+  id: string;
+  program: 'GRUENDUNGSZUSCHUSS' | 'DIGITALBONUS' | 'BERATUNG';
+  status: 'APPLIED' | 'APPROVED' | 'REJECTED' | 'IMPLEMENTED' | 'PROOF_SUBMITTED' | 'PAID' | 'RUNNING' | 'COMPLETED' | 'REVOKED';
+  measure: string | null;
+  plannedCents: number;
+  spentCents: number;
+  grantCents: number;
+  paidCents: number;
+  reclaimedCents: number;
+  appliedGameDay: number;
+  decisionGameDay: number | null;
+  deadlineGameDay: number | null;
+  implementedGameDay: number | null;
+  note: string | null;
+}
+
+export interface InsolvencyDto {
+  id: string;
+  status: 'PRELIMINARY' | 'OPENED' | 'PLAN_VOTE' | 'CLOSED_PLAN' | 'LIQUIDATED' | 'REJECTED_MASSE';
+  filedBy: 'PLAYER' | 'CREDITOR';
+  filedGameDay: number;
+  administrator: string;
+  reportGameDay: number;
+  openedGameDay: number | null;
+  planDeadlineGameDay: number | null;
+  voteGameDay: number | null;
+  closedGameDay: number | null;
+  debtsCents: number;
+  massCents: number;
+  costsCents: number;
+  quotaBp: number;
+  planContributionCents: number;
+  planQuotaBp: number;
+  delayedDays: number;
+  note: string | null;
+}
+
+export interface FinanceDto {
+  legalForm: string;
+  monthsOperating: number;
+  avgRevenueCents: number;
+  avgProfitCents: number;
+  businessBalanceCents: number;
+  privateBalanceCents: number;
+  shareCapitalCents: number;
+  overdueCount: number;
+  schufaNegative: boolean;
+  loans: LoanDto[];
+  otherLoanPaymentCents: number;
+  grants: GrantDto[];
+  gzEligibleUntil: number | null;
+  liquidity: { liquidCents: number; dueCents: number; gapCents: number; gapShareBp: number; illiquid: boolean };
+  illiquidSinceDay: number | null;
+  filingDeadlineDay: number | null;
+  obligedToFile: boolean;
+  debts: { label: string; cents: number; overdue: boolean }[];
+  insolvency: InsolvencyDto | null;
 }

@@ -459,6 +459,10 @@ model Company {
   // --- Arbeitgeber ---
   employerNumber             String?       @db.VarChar(12)
   bgRegistered               Boolean       @default(false)
+  // --- Liquidität / Insolvenz ---
+  /// Erster Tag der festgestellten Zahlungsunfähigkeit (null = zahlungsfähig)
+  illiquidSinceDay           Int?
+  insolvencyNotice           Int           @default(0)
   createdAt                  DateTime      @default(now())
   updatedAt                  DateTime      @updatedAt
 
@@ -493,6 +497,8 @@ model Company {
   projects          ConstructionProject[]
   inventory         Inventory?
   purchaseOrders    PurchaseOrder[]
+  grants            Grant[]
+  insolvencyCases   InsolvencyCase[]
 
   @@unique([worldId, name])
   @@index([worldId, status])
@@ -622,10 +628,14 @@ model JournalLine {
 
 enum LoanStatus {
   REQUESTED
+  INTERVIEW
+  OFFERED
   ACTIVE
   REPAID
   DEFAULTED
   REJECTED
+  DECLINED
+  TERMINATED
 }
 
 model Loan {
@@ -640,10 +650,34 @@ model Loan {
   monthlyPaymentCents BigInt
   status              LoanStatus @default(REQUESTED)
   startGameDay        Int?
+  /// BANK | KFW | BUERGSCHAFT
+  kind                String     @default("BANK") @db.VarChar(12)
+  purpose             String     @default("INVESTITION") @db.VarChar(16)
+  requestedCents      BigInt     @default(0)
+  graceMonths         Int        @default(0)
+  planProfitCents     BigInt     @default(0)
+  /// Verpfändetes Festgeld vom Privatkonto (Sicherheit)
+  collateralCents     BigInt     @default(0)
+  personalGuarantee   Boolean    @default(false)
+  requestedGameDay    Int        @default(0)
+  interviewGameDay    Int?
+  decisionGameDay     Int?
+  offerValidUntil     Int?
+  paidMonths          Int        @default(0)
+  arrearsCents        BigInt     @default(0)
+  missedPayments      Int        @default(0)
+  terminatedGameDay   Int?
+  score               Int?
+  rating              String?    @db.VarChar(24)
+  /// Bewertungsgründe [{text, points}] und Gesprächsantworten
+  reasons             Json?
+  answers             Json?
+  rejectReason        String?    @db.VarChar(300)
 
   world   World   @relation(fields: [worldId], references: [id], onDelete: Cascade)
   company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
+  @@index([companyId, status])
   @@map("loans")
 }
 
@@ -775,14 +809,16 @@ model FamilySupportHistory {
 // ============================================================================
 
 model FounderSavings {
-  id                       String @id @default(cuid())
-  memberId                 String @unique
+  id                       String  @id @default(cuid())
+  memberId                 String  @unique
   initialCents             BigInt
   balanceCents             BigInt
   /// Private Lebenshaltungskosten pro Monat (werden monatlich abgebucht)
-  monthlyLivingCostCents   BigInt @default(110000)
+  monthlyLivingCostCents   BigInt  @default(110000)
   /// Beitragsbemessung der freiwilligen Krankenversicherung (monatlich)
-  healthInsuranceBaseCents BigInt @default(124833)
+  healthInsuranceBaseCents BigInt  @default(124833)
+  /// Negativer SCHUFA-Eintrag nach Kreditausfall
+  schufaNegative           Boolean @default(false)
 
   member WorldMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
@@ -2080,4 +2116,77 @@ model PurchaseOrder {
 
   @@index([companyId, status])
   @@map("purchase_orders")
+}
+
+// ============================================================================
+// FÖRDERMITTEL & INSOLVENZ
+// ============================================================================
+
+/// Förderantrag (Gründungszuschuss, Digitalbonus, Beratungsförderung)
+model Grant {
+  id                 String   @id @default(cuid())
+  worldId            String
+  companyId          String
+  memberId           String
+  /// GRUENDUNGSZUSCHUSS | DIGITALBONUS | BERATUNG
+  program            String   @db.VarChar(20)
+  /// APPLIED | APPROVED | REJECTED | IMPLEMENTED | PROOF_SUBMITTED | PAID | RUNNING | COMPLETED | REVOKED
+  status             String   @default("APPLIED") @db.VarChar(16)
+  measure            String?  @db.VarChar(20)
+  plannedCents       BigInt   @default(0)
+  spentCents         BigInt   @default(0)
+  grantCents         BigInt   @default(0)
+  paidCents          BigInt   @default(0)
+  reclaimedCents     BigInt   @default(0)
+  planProfitCents    BigInt   @default(0)
+  appliedGameDay     Int
+  decisionGameDay    Int?
+  deadlineGameDay    Int?
+  implementedGameDay Int?
+  proofGameDay       Int?
+  paidMonths         Int      @default(0)
+  bindingUntilDay    Int?
+  note               String?  @db.VarChar(400)
+  createdAt          DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([worldId, status])
+  @@index([companyId])
+  @@map("grants")
+}
+
+/// Insolvenzverfahren eines Unternehmens
+model InsolvencyCase {
+  id                    String   @id @default(cuid())
+  worldId               String
+  companyId             String
+  memberId              String
+  /// PRELIMINARY | OPENED | PLAN_VOTE | CLOSED_PLAN | LIQUIDATED | REJECTED_MASSE
+  status                String   @default("PRELIMINARY") @db.VarChar(16)
+  /// PLAYER | CREDITOR
+  filedBy               String   @db.VarChar(10)
+  filedGameDay          Int
+  administrator         String   @db.VarChar(80)
+  reportGameDay         Int
+  openedGameDay         Int?
+  planDeadlineGameDay   Int?
+  voteGameDay           Int?
+  closedGameDay         Int?
+  debtsCents            BigInt   @default(0)
+  massCents             BigInt   @default(0)
+  costsCents            BigInt   @default(0)
+  quotaBp               Int      @default(0)
+  planContributionCents BigInt   @default(0)
+  planQuotaBp           Int      @default(0)
+  /// Tage zwischen Ablauf der Antragsfrist und Antrag (Insolvenzverschleppung)
+  delayedDays           Int      @default(0)
+  note                  String?  @db.VarChar(600)
+  createdAt             DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([worldId, status])
+  @@index([companyId])
+  @@map("insolvency_cases")
 }

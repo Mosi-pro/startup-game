@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Geändert
+- Behoben: Offline-Server startete nach einem Import-Zyklus im Bündel nicht; neuer Test verhindert Zyklen zwischen den Wirtschaftsmodulen
 - Neues, sachliches Produktdesign (hell, Inter-Schrift, eine Markenfarbe, keine Verläufe); neue Bildmarke, neues Programmsymbol und Startfenster
 - Anmeldeseite im zweispaltigen Produkt-Layout
 - Desktop-Client verbindet sich fest mit dem offiziellen Spielserver `http://62.83.118.174` – keine Serverauswahl mehr; automatischer Neuversuch bei Ausfall, Hinweis bei veralteter Version
@@ -11,6 +12,9 @@
 - Windows-Client wird als `STARTUP-SIMULATOR-Windows.zip` im GitHub-Release verteilt
 
 ### Neu
+- **Finanzierung – Bankkredit**: Hausbank-Darlehen, KfW-Gründerkredit StartGeld (80 % Haftungsfreistellung, tilgungsfreies Jahr) und Darlehen mit Ausfallbürgschaft der Bürgschaftsbank. Antrag mit Verwendungszweck, Businessplan, verpfändetem Festgeld und Gesellschafterbürgschaft; Vorab-Einschätzung auf dem PC; Kreditgespräch mit drei Fragen (geschönte Zahlen fallen auf); Rating, risikoabhängiger Zins, Angebot mit Frist, Tilgungsplan mit Annuität. Raten am Monatsersten, Rücklastschrift, Kündigung bei zwei Raten Rückstand, Verwertung der Sicherheiten, persönliche Haftung, SCHUFA-Eintrag; Sondertilgung mit Vorfälligkeitsentschädigung
+- **Fördermittel**: Gründungszuschuss (Arbeitsagentur, IHK-Tragfähigkeit, 6 Monate aufs Privatkonto), Digitalbonus des Landes (50 % bis 10.000 €, Ausschluss bei vorzeitigem Maßnahmebeginn, Zweckbindung) und BAFA-Beratungsförderung (Beratungsbericht mit konkreten Hinweisen); Bewilligung, Umsetzungsfrist, Verwendungsnachweis, Auszahlung, Widerruf und Rückforderung
+- **Zahlungsunfähigkeit & Insolvenz**: Liquiditätsstatus (10-%-Regel), Warnung und dreiwöchige Antragspflicht für UG/GmbH, Gläubigerantrag nach 60 Tagen, vorläufige Insolvenzverwaltung mit Vollstreckungsverbot, Gutachten (Masse, Kosten, Quote), Abweisung mangels Masse, Eröffnung, Insolvenzplan mit Eigenbeitrag und Gläubigerabstimmung oder Abwicklung; persönliche Haftung des Einzelkaufmanns, Haftung und Strafbefehl bei Insolvenzverschleppung; Neugründung danach möglich
 - **Einkauf & Lager** (13 Warenbranchen): vier Lieferanten je Branche (Großhändler, Hersteller, Importeur mit Vorkasse, regionaler Händler) mit Preis, Mindestmenge, Mengenrabatt, Lieferzeit, Zahlungsziel, Zuverlässigkeit und Warenqualität; Bestellungen mit Lieferverzug und Teillieferung, Eingangsrechnung mit Vorsteuer, Lastschrift bei Fälligkeit, Mahnstufen mit Gebühren und Liefersperre; Storno; automatische Nachbestellung mit Meldebestand; Verderb (Gastronomie, Lebensmittel), Inventur zum Jahreswechsel mit Schwund. Verkäufe im Laden, Onlineshop und an Geschäftskunden sind durch den Bestand begrenzt, der Wareneinsatz wird zum Durchschnittspreis gebucht
 - **Auto-Bremse im Zeitraffer**: Bei wichtigen Ereignissen (Mahnung, Aufforderung, Warnung, neue Kundenanfrage, neue Bewerbung) springt der Zeitraffer auf x1 und eine Meldung erscheint; in der Zeitleiste abschaltbar
 - **Team & Personal**: Stellenanzeigen (Arbeitsagentur kostenlos, Jobportal 495 €, Personalberatung 20 % Jahresgehalt), Bewerbungen mit Lebenslauf und unscharfer Leistungseinschätzung, Vorstellungsgespräche (Fachaufgabe, Motivation, Gehalt, Probetag), Vertragsangebot mit Netto-/Arbeitgeberkosten-Rechner, Gegenforderungen, Kündigungsfristen und Probezeit. Rollen: Fachkraft, Vertrieb, Marketing, Web-Entwicklung, Kundenservice, Verwaltung – jede wirkt anders aufs Geschäft. Vollzeit, Teilzeit, Minijob (556 €)

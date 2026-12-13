@@ -27,6 +27,7 @@ import { runDealsDay } from './deals.js';
 import { runPitchDay } from './pitch.js';
 import { buildingCapacityFactor, runBuildDay, runPremisesMonth } from './build.js';
 import { runMoraleMonth, runPayroll, runTeamDay, teamFor, utilizationOf } from './team.js';
+import { runFinanceDay } from './finance.js';
 import { closeStock, openStock, runInventoryDay, runInventoryMonth, takeStock } from './inventory.js';
 import { runAbmahnungCheck, runShopDay, runWebsiteMonth, scoreOf } from './website.js';
 import { createAnnualFilings, ensureVatFilings, processTaxDay, sumStats, type WorldCtx } from './taxes.js';
@@ -52,6 +53,9 @@ export async function runEconomyDay(tx: Tx, ctx: WorldCtx): Promise<NewWorldEven
 
   // 3b) TV-Show: Casting, Due Diligence, Ausstrahlung
   await runPitchDay(tx, ctx, events);
+
+  // 3c) Finanzierung: Kreditanträge, Raten, Fördermittel, Liquidität, Insolvenzverfahren
+  await runFinanceDay(tx, ctx);
 
   // 4) Finanzamt: Fristen, Bescheide, Lastschriften, Mahnwesen
   await processTaxDay(tx, ctx);

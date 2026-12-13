@@ -12,6 +12,7 @@ import {
   tradeTax,
 } from '@startup-sim/shared';
 import type { Tx } from '../../db.js';
+import { companiesInInsolvency } from './insolvencyGuard.js';
 import type { Company, TaxFiling, TaxLiability, TaxType } from '../../generated/prisma/client.js';
 import { addStat, city, eur, fmtDay, gameDate, moveBusiness, movePrivate, n, processingDays, sendLetter, tryDebitBusiness, tryDebitPrivate } from './core.js';
 
@@ -402,7 +403,10 @@ export async function processTaxDay(tx: Tx, ctx: WorldCtx) {
 
   // 4) Forderungen: Lastschrift am Fälligkeitstag, Säumniszuschläge, Mahnung, Vollstreckung
   const due = await tx.taxLiability.findMany({ where: { worldId: ctx.worldId, status: 'OPEN', dueGameDay: { lte: d } }, include: { company: true } });
+  // Insolvenzverfahren: Vollstreckungsverbot (§ 21, § 89 InsO), keine Lastschriften und Mahnungen
+  const frozen = due.length ? await companiesInInsolvency(tx, ctx.worldId) : new Set<string>();
   for (const l of due) {
+    if (frozen.has(l.companyId) && l.payer === 'COMPANY') continue;
     const od = d - l.dueGameDay;
     if (od === 0 && l.company.autoDebit && l.authority === 'FINANZAMT') {
       const paid = await payLiability(tx, ctx, l, { partialAllowed: false, purposePrefix: 'SEPA-Lastschrift ' });
