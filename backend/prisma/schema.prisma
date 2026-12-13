@@ -463,6 +463,15 @@ model Company {
   /// Erster Tag der festgestellten Zahlungsunfähigkeit (null = zahlungsfähig)
   illiquidSinceDay           Int?
   insolvencyNotice           Int           @default(0)
+  // --- Betriebsstörungen, Versicherungen, Steuerberater ---
+  /// Vorübergehende Kapazitätsminderung (z. B. Wasserschaden, Hackerangriff)
+  disruptionBp               Int           @default(0)
+  disruptionUntilDay         Int?
+  insurancesInit             Boolean       @default(false)
+  advisorKey                 String?       @db.VarChar(4)
+  advisorPackage             String?       @db.VarChar(10)
+  advisorSinceDay            Int?
+  advisorEndDay              Int?
   createdAt                  DateTime      @default(now())
   updatedAt                  DateTime      @updatedAt
 
@@ -499,6 +508,8 @@ model Company {
   purchaseOrders    PurchaseOrder[]
   grants            Grant[]
   insolvencyCases   InsolvencyCase[]
+  insurances        Insurance[]
+  businessEvents    BusinessEvent[]
 
   @@unique([worldId, name])
   @@index([worldId, status])
@@ -2189,4 +2200,64 @@ model InsolvencyCase {
   @@index([worldId, status])
   @@index([companyId])
   @@map("insolvency_cases")
+}
+
+// ============================================================================
+// VERSICHERUNGEN & BETRIEBSEREIGNISSE
+// ============================================================================
+
+/// Versicherungsvertrag (Haftpflicht, Inhalt, Cyber, Rechtsschutz)
+model Insurance {
+  id              String   @id @default(cuid())
+  worldId         String
+  companyId       String
+  /// HAFTPFLICHT | INHALT | CYBER | RECHTSSCHUTZ
+  kind            String   @db.VarChar(14)
+  /// ACTIVE | CANCELLED
+  status          String   @default("ACTIVE") @db.VarChar(10)
+  deductibleCents BigInt   @default(0)
+  sumInsuredCents BigInt   @default(0)
+  /// aktueller Monatsbeitrag brutto (inkl. Versicherungsteuer)
+  premiumCents    BigInt   @default(0)
+  claims          Int      @default(0)
+  missedPayments  Int      @default(0)
+  startedGameDay  Int
+  endGameDay      Int?
+  createdAt       DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@map("insurances")
+}
+
+/// Betriebsereignis mit Entscheidung (Wasserschaden, Betriebsprüfung, Hackerangriff …)
+model BusinessEvent {
+  id               String  @id @default(cuid())
+  worldId          String
+  companyId        String
+  memberId         String
+  kind             String  @db.VarChar(20)
+  /// OPEN | DECIDED | DONE
+  status           String  @default("OPEN") @db.VarChar(8)
+  createdGameDay   Int
+  deadlineGameDay  Int
+  choice           String? @db.VarChar(12)
+  decidedGameDay   Int?
+  /// Schadenshöhe bzw. Forderung (netto)
+  damageCents      BigInt  @default(0)
+  costCents        BigInt  @default(0)
+  /// Folgetermin (Prüfungsergebnis, Quote, Versicherungsleistung, Bußgeld)
+  followUpGameDay  Int?
+  claimKind        String? @db.VarChar(14)
+  claimPayoutCents BigInt  @default(0)
+  /// Ereignisdaten (z. B. Kunde, Lieferant, Rechnungsbetrag)
+  data             Json?
+  outcome          String? @db.VarChar(800)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, status])
+  @@index([worldId, status])
+  @@map("business_events")
 }

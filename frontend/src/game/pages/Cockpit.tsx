@@ -53,6 +53,8 @@ export function Cockpit() {
     tasks.push({ key: 'illiquid', title: 'Zahlungsunfähig', detail: 'Lücke schließen (Einlage, Kredit) oder Insolvenzantrag prüfen', due: null, to: `${base}/finanzierung?tab=insolvenz`, tone: 'danger' });
   if (g.state.financeAlerts > (g.state.illiquid || g.state.insolvencyStatus ? 1 : 0))
     tasks.push({ key: 'finance', title: 'Finanzierung: Handlung nötig', detail: 'Kreditgespräch, Kreditangebot oder Förderantrag wartet', due: null, to: `${base}/finanzierung`, tone: 'warn' });
+  if (g.state.openEvents > 0)
+    tasks.push({ key: 'events', title: `${g.state.openEvents} Ereignis${g.state.openEvents > 1 ? 'se' : ''}: Entscheidung nötig`, detail: 'Sonst gilt nach Fristablauf die Standardreaktion', due: null, to: `${base}/risiken`, tone: 'warn' });
   if (g.state.overdueSupplierInvoices > 0)
     tasks.push({ key: 'supinv', title: `${g.state.overdueSupplierInvoices} überfällige Lieferantenrechnung(en)`, detail: 'Sonst droht ein Lieferstopp', due: null, to: `${base}/lager`, tone: 'danger' });
   if (g.state.newApplicants > 0)

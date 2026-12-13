@@ -84,6 +84,8 @@ export interface GameStateDto {
   financeAlerts: number;
   illiquid: boolean;
   insolvencyStatus: string | null;
+  /** offene Entscheidungen zu Betriebsereignissen */
+  openEvents: number;
 }
 
 export interface BankTxDto {
@@ -545,4 +547,46 @@ export interface FinanceDto {
   obligedToFile: boolean;
   debts: { label: string; cents: number; overdue: boolean }[];
   insolvency: InsolvencyDto | null;
+}
+
+// ---------------- Risiken, Versicherungen, Steuerberater ----------------
+export interface InsuranceDto {
+  id: string;
+  kind: 'HAFTPFLICHT' | 'INHALT' | 'CYBER' | 'RECHTSSCHUTZ';
+  status: 'ACTIVE' | 'CANCELLED';
+  deductibleCents: number;
+  sumInsuredCents: number;
+  premiumCents: number;
+  claims: number;
+  startedGameDay: number;
+  endGameDay: number | null;
+}
+
+export interface BusinessEventDto {
+  id: string;
+  kind: 'WASSERSCHADEN' | 'BETRIEBSPRUEFUNG' | 'HACKERANGRIFF' | 'KUNDE_INSOLVENT' | 'LIEFERANT_INSOLVENT' | 'GESUNDHEITSAMT' | 'HAFTPFLICHTFALL' | 'PRESSE';
+  status: 'OPEN' | 'DECIDED' | 'DONE';
+  createdGameDay: number;
+  deadlineGameDay: number;
+  choice: string | null;
+  damageCents: number;
+  costCents: number;
+  followUpGameDay: number | null;
+  claimKind: string | null;
+  claimPayoutCents: number;
+  text: string;
+  /** Optionen, die in diesem Fall möglich sind */
+  options: string[];
+  outcome: string | null;
+}
+
+export interface RiskDto {
+  profile: { industryId: string; regulation: number; revenueYearCents: number; premisesSqm: number; stockValueCents: number; employees: number };
+  contentsValueCents: number;
+  insurances: InsuranceDto[];
+  events: BusinessEventDto[];
+  disruptionBp: number;
+  disruptionUntilDay: number | null;
+  advisor: { key: string; package: 'LAUFEND' | 'KOMPLETT'; sinceDay: number; endDay: number | null; feeCents: number } | null;
+  avgMonthlyRevenueCents: number;
 }

@@ -28,6 +28,7 @@ const CATEGORY: Record<string, string> = {
   TILGUNG: 'Zins & Tilgung',
   FOERDERUNG: 'Fördermittel',
   WARENEINKAUF: 'Wareneinkauf',
+  SONSTIGES: 'Sonstiges',
 };
 
 export function BankPage() {

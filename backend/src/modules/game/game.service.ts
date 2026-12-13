@@ -17,6 +17,9 @@ import {
   type WebsiteDto,
   type InventoryDto,
   type FinanceDto,
+  type RiskDto,
+  type InsuranceKind,
+  type AdvisorPackage,
   type GrantProgram,
   type LoanKind,
   type LoanPurpose,
@@ -50,6 +53,7 @@ import * as web from '../../game/economy/website.js';
 import * as build from '../../game/economy/build.js';
 import * as stock from '../../game/economy/inventory.js';
 import * as financeLib from '../../game/economy/finance.js';
+import * as riskLib from '../../game/economy/risk.js';
 
 type LoanApplyInput = { kind: LoanKind; purpose: LoanPurpose; amountCents: number; termMonths: number; planProfitCents: number; collateralCents: number; personalGuarantee: boolean };
 type GrantApplyInput = { program: GrantProgram; measure?: string; plannedCents?: number; planProfitCents?: number };
@@ -187,6 +191,7 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
   const overdueInvoices = company ? await prisma.purchaseOrder.count({ where: { companyId: company.id, status: 'DELIVERED', dueGameDay: { lt: ctx.gameDay } } }) : 0;
   const stockAlert: 'EMPTY' | 'LOW' | null = !inv ? null : inv.stockUnits <= 0 ? 'EMPTY' : inv.stockUnits <= inv.reorderPoint ? 'LOW' : null;
   const fin = company ? await financeLib.financeAlerts(prisma as unknown as Tx, company) : { count: 0, insolvencyStatus: null };
+  const openEvents = company ? await prisma.businessEvent.count({ where: { companyId: company.id, status: 'OPEN' } }) : 0;
   const pitchAction = !!lastPitch && (lastPitch.status === 'IN_SHOW' || (lastPitch.status === 'INVITED' && lastPitch.recordingGameDay != null && ctx.gameDay >= lastPitch.recordingGameDay));
   return {
     gameDay: ctx.gameDay,
@@ -214,6 +219,7 @@ export async function getState(worldId: string, userId: string): Promise<GameSta
     financeAlerts: fin.count,
     illiquid: company?.illiquidSinceDay != null,
     insolvencyStatus: fin.insolvencyStatus,
+    openEvents,
   };
 }
 
@@ -687,6 +693,38 @@ export async function financeAction(worldId: string, userId: string, a: FinanceA
         return financeLib.submitInsolvencyPlan(tx, ctx, c, a.contributionCents);
       case 'insolvencyLiquidate':
         return financeLib.consentLiquidation(tx, ctx, c);
+    }
+  });
+}
+
+// ---------------- Risiken, Versicherungen, Steuerberater ----------------
+export async function getRisk(worldId: string, userId: string): Promise<RiskDto> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => riskLib.riskDto(tx, ctx, await requireCompany(m.id, tx)));
+}
+
+type RiskAction =
+  | { type: 'decide'; id: string; option: string }
+  | { type: 'insure'; kind: InsuranceKind; deductibleCents: number; sumInsuredCents?: number }
+  | { type: 'cancelInsurance'; id: string }
+  | { type: 'hireAdvisor'; advisorKey: string; package: AdvisorPackage }
+  | { type: 'endAdvisor' };
+
+export async function riskAction(worldId: string, userId: string, a: RiskAction): Promise<string> {
+  const m = await member(worldId, userId);
+  return act(worldId, async (tx, ctx) => {
+    const c = await requireCompany(m.id, tx);
+    switch (a.type) {
+      case 'decide':
+        return riskLib.decideEvent(tx, ctx, c, a.id, a.option);
+      case 'insure':
+        return riskLib.takeInsurance(tx, ctx, c, a);
+      case 'cancelInsurance':
+        return riskLib.cancelInsurance(tx, ctx, c, a.id);
+      case 'hireAdvisor':
+        return riskLib.hireAdvisor(tx, ctx, c, a.advisorKey, a.package);
+      case 'endAdvisor':
+        return riskLib.endAdvisor(tx, ctx, c);
     }
   });
 }

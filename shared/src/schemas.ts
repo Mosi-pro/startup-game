@@ -212,3 +212,12 @@ export const grantApplySchema = z.object({
   planProfitCents: z.number().int().min(-10_000_000).max(100_000_000).optional(),
 });
 export const insolvencyPlanSchema = z.object({ contributionCents: z.number().int().min(0).max(100_000_000) });
+
+// ---------------- Risiken ----------------
+export const eventDecisionSchema = z.object({ option: z.string().min(1).max(12) });
+export const insuranceSchema = z.object({
+  kind: z.enum(['HAFTPFLICHT', 'INHALT', 'CYBER', 'RECHTSSCHUTZ']),
+  deductibleCents: z.union([z.literal(0), z.literal(25_000), z.literal(100_000)]),
+  sumInsuredCents: z.number().int().min(0).max(1_000_000_000).optional(),
+});
+export const advisorSchema = z.object({ advisorKey: z.enum(['K1', 'K2', 'K3']), package: z.enum(['LAUFEND', 'KOMPLETT']) });

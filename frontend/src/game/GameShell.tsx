@@ -22,6 +22,7 @@ import { Website } from './pages/Website';
 import { Build } from './pages/Build';
 import { Inventory } from './pages/Inventory';
 import { Finance } from './pages/Finance';
+import { Risks } from './pages/Risks';
 import { WorldPage } from '../pages/WorldPage';
 
 const LEGAL_SHORT: Record<string, string> = { EINZELUNTERNEHMEN: 'Einzelunternehmen', UG: 'UG (haftungsbeschränkt)', GMBH: 'GmbH' };
@@ -197,6 +198,7 @@ function Shell() {
           <div className="gnav__group">Finanzen & Verwaltung</div>
           <NavItem to={`${base}/bank`} label="Bank" />
           {c && <NavItem to={`${base}/finanzierung`} label="Finanzierung" badge={g.state.financeAlerts || undefined} />}
+          {c && <NavItem to={`${base}/risiken`} label="Risiken & Versicherungen" badge={g.state.openEvents || undefined} />}
           <NavItem to={`${base}/finanzamt`} label="Finanzamt" badge={g.state.openFilings + g.state.overdueLiabilities || undefined} />
           <NavItem to={`${base}/behoerden`} label="Behörden" badge={g.state.openCases || undefined} />
           <NavItem to={`${base}/post`} label="Posteingang" badge={g.state.unreadLetters || undefined} />
@@ -253,6 +255,7 @@ function Shell() {
             <Route path="auswertungen" element={<Reports />} />
             <Route path="auftraege" element={c ? <Orders /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="finanzierung" element={c ? <Finance /> : <Navigate to={`${base}/gruendung`} replace />} />
+            <Route path="risiken" element={c ? <Risks /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="lager" element={c ? <Inventory /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="team" element={c ? <Team /> : <Navigate to={`${base}/gruendung`} replace />} />
             <Route path="website" element={c ? <Website /> : <Navigate to={`${base}/gruendung`} replace />} />

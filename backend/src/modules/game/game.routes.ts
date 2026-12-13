@@ -4,6 +4,9 @@ import {
   discountSchema,
   inventorySettingsSchema,
   loanApplySchema,
+  eventDecisionSchema,
+  insuranceSchema,
+  advisorSchema,
   loanInterviewSchema,
   amountSchema,
   grantApplySchema,
@@ -273,4 +276,24 @@ gameRouter.post<P>('/finance/insolvency/plan', async (req, res) => {
 });
 gameRouter.post<P>('/finance/insolvency/liquidate', async (req, res) => {
   res.json({ message: await svc.financeAction(req.params.id, uid(req), { type: 'insolvencyLiquidate' }) });
+});
+
+// Risiken, Versicherungen, Steuerberater
+gameRouter.get<P>('/risk', async (req, res) => {
+  res.json(await svc.getRisk(req.params.id, uid(req)));
+});
+gameRouter.post<I>('/risk/events/:iid/decide', async (req, res) => {
+  res.json({ message: await svc.riskAction(req.params.id, uid(req), { type: 'decide', id: req.params.iid, ...parseBody(eventDecisionSchema, req.body) }) });
+});
+gameRouter.post<P>('/risk/insurances', async (req, res) => {
+  res.json({ message: await svc.riskAction(req.params.id, uid(req), { type: 'insure', ...parseBody(insuranceSchema, req.body) }) });
+});
+gameRouter.post<I>('/risk/insurances/:iid/cancel', async (req, res) => {
+  res.json({ message: await svc.riskAction(req.params.id, uid(req), { type: 'cancelInsurance', id: req.params.iid }) });
+});
+gameRouter.post<P>('/risk/advisor', async (req, res) => {
+  res.json({ message: await svc.riskAction(req.params.id, uid(req), { type: 'hireAdvisor', ...parseBody(advisorSchema, req.body) }) });
+});
+gameRouter.post<P>('/risk/advisor/end', async (req, res) => {
+  res.json({ message: await svc.riskAction(req.params.id, uid(req), { type: 'endAdvisor' }) });
 });

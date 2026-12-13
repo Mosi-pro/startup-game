@@ -7,6 +7,6 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     fileParallelism: false,
-    env: { NODE_ENV: 'test', CLOCK_ENABLED: 'false' },
+    env: { NODE_ENV: 'test', CLOCK_ENABLED: 'false', RISK_EVENTS: 'false' },
   },
 });

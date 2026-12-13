@@ -153,3 +153,32 @@ Läuft der Zeitraffer (x50–x360) und es kommt eine Mahnung, Aufforderung, Warn
 - Antrag → vorläufige Verwaltung (Betrieb läuft, keine Vollstreckung, keine Mahnungen, Kredite gekündigt) → Gutachten nach 24 Tagen: Masse (Guthaben, 50 % Lagerwert, 80 % offene Kundenforderungen, Mietkaution) gegen Kosten (3.000 € + 10 % der Masse).
 - Masse reicht nicht: Abweisung mangels Masse, Auflösung. Sonst Eröffnung, Betrieb ruht, 30 Tage für einen Insolvenzplan: Eigenbeitrag vom Privatkonto erhöht die Quote; Gläubiger stimmen nach 14 Tagen ab (sicher bei Planquote ≥ 20 % und mindestens 2 Prozentpunkte über der Zerschlagungsquote). Angenommen: Restschulden erlassen, Unternehmen arbeitet weiter (−120 Ruf). Abgelehnt oder kein Plan: Abwicklung.
 - Einzelkaufmann haftet bei Abwicklung mit dem Privatkonto für die Restschulden. Nach der Auflösung kann ein neues Unternehmen gegründet werden.
+
+## Betriebsereignisse
+
+- Ab dem 31. Betriebstag täglich mit Wahrscheinlichkeit 1/52 (deterministisch je Unternehmen und Tag), nur wenn kein Ereignis offen ist; gleiche Art frühestens nach 120 Tagen, Betriebsprüfung höchstens alle drei Jahre und erst nach einem Jahr.
+- Jedes Ereignis kommt per Brief (Art AUFFORDERUNG – löst die Auto-Bremse aus) mit Frist; ohne Entscheidung gilt die Standardreaktion.
+- Kosten werden netto gebucht (Vorsteuer, falls abzugsfähig); Lösegeld und Bußgelder sind nicht abziehbar. Betriebsstörungen senken die Kapazität für einige Tage.
+- Versicherungsfälle: Erstattung nach 14 Tagen aufs Geschäftskonto (mindert den Aufwand), jeder Schaden erhöht den Beitrag um 15 % (max. 4 Schäden).
+- Kunde insolvent: offene Rechnung wird ausgebucht, Umsatz und Umsatzsteuer sofort berichtigt; eine spätere Quote wird wieder als Erlös mit USt erfasst.
+- Lieferant insolvent: offene Bestellungen storniert, Vorkasse verloren, 90 Tage keine Bestellungen bei ihm, Nachbestellung über einen anderen Lieferanten.
+
+## Versicherungen
+
+- Beiträge monatlich am Monatsersten, inkl. 19 % Versicherungsteuer (kein Vorsteuerabzug). Selbstbehalt 0 / 250 / 1.000 € senkt den Beitrag um 0 / 12 / 25 %.
+- Betriebshaftpflicht: 180 € × Regulierungsstufe + 0,12 % Jahresumsatz + 40 € je Mitarbeiter (jährlich, netto). Wird für jedes aktive Unternehmen automatisch angelegt.
+- Inhaltsversicherung: 0,28 % (Gastronomie/Lebensmittel/Chemie 0,45 %) der Versicherungssumme; Wert = 5.000 € + 120 €/m² + 2.500 €/Mitarbeiter + Lagerwert. Unterversicherung → anteilige Erstattung.
+- Cyber: 300 € + 0,18 % Umsatz (+200 € IT-Branchen); zahlt Forensik und Betriebsunterbrechung, kein Lösegeld. Rechtsschutz: 320 € + 60 €/Mitarbeiter, drei Monate Wartezeit.
+- Zwei nicht gezahlte Beiträge: fristlose Kündigung durch den Versicherer (§ 38 VVG).
+
+## Saison & Konjunktur
+
+- Nachfrage = Grundnachfrage × Saisonfaktor (Branchenprofil, Monatsmittel 1) × Konjunkturfaktor.
+- Konjunkturindex je Welt: 1 + 7 % × sin(5-Jahres-Zyklus) + 2,5 % × sin(480-Tage-Zyklus), Phase je Welt zufällig; Branchenempfindlichkeit von 0,4 (Gesundheit) bis 1,8 (Maschinenbau). Großkundenanfragen folgen der Konjunktur.
+
+## Steuerberater
+
+- Honorar netto/Monat: Grundbetrag (120 € laufend / 220 € Rundum) + 0,6 % / 1 % des Monatsumsatzes (max. 800 €) + 25 € je Mitarbeiter, × Preisfaktor der Kanzlei (0,8–1,25).
+- Übermittelt Erklärungen, deren Zeitraum seit mindestens zwei Tagen abgelaufen ist (laufend: USt-Voranmeldungen; Rundum: alle). Rundum-Mandat begleitet Betriebsprüfungen ohne Zusatzhonorar; gründlichere Kanzleien senken die Feststellungen.
+- Kündigung zum Quartalsende.
+

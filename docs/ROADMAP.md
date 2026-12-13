@@ -50,8 +50,9 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] Bankkredit mit Kreditgespräch (Hausbank, KfW, Bürgschaftsbank), Tilgung, Kündigung, SCHUFA
 - [x] Fördermittel: Gründungszuschuss, Digitalbonus, Beratungsförderung mit Verwendungsnachweis und Rückforderung
 - [x] Zahlungsunfähigkeit, Insolvenzantragspflicht, Insolvenzverfahren mit Plan oder Abwicklung
+- [x] Betriebsereignisse mit Entscheidungen, Versicherungen mit Unterversicherung, Saison und Konjunktur, Steuerberater-Mandat
 
-Als Nächstes: Mitarbeiter und Lohnabrechnung (Sozialversicherung, Lohnsteuer), Geschäftsführergehalt und Gewinnausschüttung, Buchung in die doppelte Buchführung, Familie und Investoren, Betriebsprüfung, Insolvenz.
+Als Nächstes: Mitarbeiter und Lohnabrechnung (Sozialversicherung, Lohnsteuer), Geschäftsführergehalt und Gewinnausschüttung, Buchung in die doppelte Buchführung, Familie und Investoren. Offen aus der Ideenliste: Marketingkampagnen, Bewertungen, Konkurrenz und B2B zwischen Spielern (Paket D); Filialen, Produktentwicklung, Exit, Ranglisten und Abschlussbericht (Paket E).
 
 ## Phase 2 – Weltkarte & Standorte
 

@@ -14,6 +14,8 @@ import {
   industryEconomics,
   websiteEffects,
   monthlyFixedCosts,
+  cycleFactor,
+  marketFactor,
   seededRng,
   simulateBusinessDay,
   vatPeriodForPriorYearTax,
@@ -28,6 +30,7 @@ import { runPitchDay } from './pitch.js';
 import { buildingCapacityFactor, runBuildDay, runPremisesMonth } from './build.js';
 import { runMoraleMonth, runPayroll, runTeamDay, teamFor, utilizationOf } from './team.js';
 import { runFinanceDay } from './finance.js';
+import { disruptionFactor, runInsuranceMonth, runRiskDay } from './risk.js';
 import { closeStock, openStock, runInventoryDay, runInventoryMonth, takeStock } from './inventory.js';
 import { runAbmahnungCheck, runShopDay, runWebsiteMonth, scoreOf } from './website.js';
 import { createAnnualFilings, ensureVatFilings, processTaxDay, sumStats, type WorldCtx } from './taxes.js';
@@ -56,6 +59,9 @@ export async function runEconomyDay(tx: Tx, ctx: WorldCtx): Promise<NewWorldEven
 
   // 3c) Finanzierung: Kreditanträge, Raten, Fördermittel, Liquidität, Insolvenzverfahren
   await runFinanceDay(tx, ctx);
+
+  // 3d) Betriebsereignisse, Versicherungsfälle, Steuerberater
+  await runRiskDay(tx, ctx);
 
   // 4) Finanzamt: Fristen, Bescheide, Lastschriften, Mahnwesen
   await processTaxDay(tx, ctx);
@@ -125,7 +131,9 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
     const team = await teamFor(tx, c, ctx.gameDay);
     const site = await tx.website.findUnique({ where: { companyId: c.id } });
     const web = websiteEffects(!!site?.published, site?.score ?? 0, c.industryId);
-    const capMult = team.effects.capacityFactor * (1 + c.capacityBonusBp / 10000) * (await buildingCapacityFactor(tx, c.id, ctx.gameDay));
+    const capMult = team.effects.capacityFactor * (1 + c.capacityBonusBp / 10000) * (await buildingCapacityFactor(tx, c.id, ctx.gameDay)) * disruptionFactor(c, ctx.gameDay);
+    // Saison und Konjunktur
+    const market = marketFactor(ctx.worldId, c.industryId, ctx.gameDay, date.month);
     const marketing = n(c.marketingMonthlyCents) + team.effects.marketingEquivalentCents;
     const boost = demandBoostFactor(c.demandBoostBp, c.demandBoostStartDay, c.demandBoostDays, c.investorDemandBp, ctx.gameDay);
     // Warenlager: Verkäufe, Shop und Aufträge sind durch den Bestand begrenzt
@@ -133,7 +141,7 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
     // Großaufträge haben Vorrang und belegen Kapazität; der Rest bleibt für Laufkundschaft
     const orderShare = await runDealsDay(tx, ctx, { ...c, grossMarginBp: c.industry.grossMarginBp }, city.name, city.purchasingPower, date.weekday, {
       capMult,
-      requestFactor: team.effects.requestFactor * web.requestFactor,
+      requestFactor: team.effects.requestFactor * web.requestFactor * cycleFactor(ctx.worldId, c.industryId, ctx.gameDay),
       budgetBonusBp: team.effects.dealBudgetBp,
       stock,
     });
@@ -151,7 +159,7 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
         demandIndex: demandIdx.get(city.id) ?? 100,
         competitors: (competitorCount.get(`${c.headquartersCityId}|${c.industryId}`) ?? 1) - 1,
         weekday: date.weekday,
-        boostFactor: boost * web.awarenessFactor * locationFactor(c.industryId, c.premisesLocationBp),
+        boostFactor: boost * market * web.awarenessFactor * locationFactor(c.industryId, c.premisesLocationBp),
         capacityFactor: capMult * (1 - orderShare),
       },
       c.id,
@@ -191,7 +199,7 @@ async function runBusinessDay(tx: Tx, ctx: WorldCtx) {
         freeCapacity: free,
         purchasingPower: city.purchasingPower,
         awareness: awareness(c.industryId, marketing) * (0.5 + c.reputation / 1000),
-        boostFactor: boost,
+        boostFactor: boost * market,
         returnReduction: Math.min(0.25, service * 0.2),
         stock,
       });
@@ -266,9 +274,8 @@ async function runMonthStart(tx: Tx, ctx: WorldCtx, events: NewWorldEvent[]) {
       const deductible = !c.kleinunternehmer && !industryEconomics(c.industryId).vatExempt;
       const sw = fixed.softwareNetCents;
       const swVat = Math.round(sw * 0.19);
-      await moveBusiness(tx, c.id, { ...base, amountCents: -fixed.insuranceCents, counterparty: 'Versicherung', purpose: `Betriebshaftpflicht ${label}`, category: 'VERSICHERUNG' });
       await moveBusiness(tx, c.id, { ...base, amountCents: -(sw + swVat), counterparty: 'Telekom/Software', purpose: `Telefon, Internet, Software ${label}`, category: 'BUEROKOSTEN' });
-      opex += fixed.insuranceCents + (deductible ? sw : sw + swVat);
+      opex += (deductible ? sw : sw + swVat) + (await runInsuranceMonth(tx, ctx, c, label));
       vatIn += deductible ? swVat : 0;
       const mkt = n(c.marketingMonthlyCents);
       if (mkt > 0) {

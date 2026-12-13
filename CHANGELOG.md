@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 ### Geändert
+- Betriebshaftpflicht ist jetzt ein echter Versicherungsvertrag mit risikoabhängigem Beitrag statt einer festen Monatspauschale
 - Behoben: Offline-Server startete nach einem Import-Zyklus im Bündel nicht; neuer Test verhindert Zyklen zwischen den Wirtschaftsmodulen
 - Neues, sachliches Produktdesign (hell, Inter-Schrift, eine Markenfarbe, keine Verläufe); neue Bildmarke, neues Programmsymbol und Startfenster
 - Anmeldeseite im zweispaltigen Produkt-Layout
@@ -12,6 +13,11 @@
 - Windows-Client wird als `STARTUP-SIMULATOR-Windows.zip` im GitHub-Release verteilt
 
 ### Neu
+- **Betriebsereignisse mit Entscheidungen** (ca. alle 7–8 Wochen, höchstens eins offen, Ankündigung per Brief, Frist mit Standardreaktion): Wasserschaden, Betriebsprüfung durch das Finanzamt (Mehrsteuern mit Zinsen nach § 233a AO), Hackerangriff (Forensik, Lösegeld oder selbst neu aufsetzen; DSGVO-Bußgeld), insolventer Geschäftskunde (USt-Berichtigung nach § 17 UStG, Quote, Eigentumsvorbehalt), insolventer Lieferant (Vorkasse verloren, Liefersperre, Expressbestellung), Lebensmittelkontrolle, Haftpflichtforderung (Regulierung oder Prozess), Presseanfrage
+- **Versicherungen**: Betriebshaftpflicht (automatisch), Inhaltsversicherung mit Versicherungssumme und Unterversicherung (Proportionalregel), Cyberversicherung, Firmenrechtsschutz mit Wartezeit; Selbstbehalt wählbar, Beitrag inkl. 19 % Versicherungsteuer, Schadenfreiheit/-belastung, Kündigung zum Monatsende, Kündigung durch den Versicherer bei Beitragsrückstand
+- **Saison & Konjunktur**: Nachfrage schwankt je Branche über das Jahr (z. B. Tourismus im Sommer, Einzelhandel und Mode im Dezember) und mit einem welteigenen Konjunkturzyklus (Aufschwung, Hochkonjunktur, Abschwung, Rezession, Erholung); Anzeige auf der neuen Seite
+- **Steuerberater**: drei Kanzleien (Gründlichkeit/Preis), Pakete „Laufende Buchhaltung“ und „Rundum-Mandat“; übermittelt fällige Erklärungen automatisch, Pauschalhonorar nach Umsatz und Mitarbeitern, Prüfungsbegleitung, Kündigung zum Quartalsende
+- Neue Seite **Risiken & Versicherungen** mit Ereignissen, Versicherungsangeboten (Beitragsvorschau auf dem PC) und Steuerberater; Cockpit-Aufgabe und Zähler im Menü bei offenen Entscheidungen
 - **Finanzierung – Bankkredit**: Hausbank-Darlehen, KfW-Gründerkredit StartGeld (80 % Haftungsfreistellung, tilgungsfreies Jahr) und Darlehen mit Ausfallbürgschaft der Bürgschaftsbank. Antrag mit Verwendungszweck, Businessplan, verpfändetem Festgeld und Gesellschafterbürgschaft; Vorab-Einschätzung auf dem PC; Kreditgespräch mit drei Fragen (geschönte Zahlen fallen auf); Rating, risikoabhängiger Zins, Angebot mit Frist, Tilgungsplan mit Annuität. Raten am Monatsersten, Rücklastschrift, Kündigung bei zwei Raten Rückstand, Verwertung der Sicherheiten, persönliche Haftung, SCHUFA-Eintrag; Sondertilgung mit Vorfälligkeitsentschädigung
 - **Fördermittel**: Gründungszuschuss (Arbeitsagentur, IHK-Tragfähigkeit, 6 Monate aufs Privatkonto), Digitalbonus des Landes (50 % bis 10.000 €, Ausschluss bei vorzeitigem Maßnahmebeginn, Zweckbindung) und BAFA-Beratungsförderung (Beratungsbericht mit konkreten Hinweisen); Bewilligung, Umsetzungsfrist, Verwendungsnachweis, Auszahlung, Widerruf und Rückforderung
 - **Zahlungsunfähigkeit & Insolvenz**: Liquiditätsstatus (10-%-Regel), Warnung und dreiwöchige Antragspflicht für UG/GmbH, Gläubigerantrag nach 60 Tagen, vorläufige Insolvenzverwaltung mit Vollstreckungsverbot, Gutachten (Masse, Kosten, Quote), Abweisung mangels Masse, Eröffnung, Insolvenzplan mit Eigenbeitrag und Gläubigerabstimmung oder Abwicklung; persönliche Haftung des Einzelkaufmanns, Haftung und Strafbefehl bei Insolvenzverschleppung; Neugründung danach möglich

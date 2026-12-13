@@ -112,7 +112,10 @@ export async function closeStock(tx: Tx, ctx: WorldCtx, c: Co, s: StockSession) 
 // ---------------------------------------------------------------------------
 async function supplierBlocked(tx: Tx, ctx: WorldCtx, companyId: string, key: string) {
   const overdue = await tx.purchaseOrder.findFirst({ where: { companyId, supplierKey: key, status: 'DELIVERED', dueGameDay: { lt: ctx.gameDay - 14 } } });
-  return !!overdue;
+  if (overdue) return true;
+  // Lieferant insolvent (Betriebsereignis): 90 Tage keine Lieferungen
+  const insolvent = await tx.businessEvent.findMany({ where: { companyId, kind: 'LIEFERANT_INSOLVENT', createdGameDay: { gte: ctx.gameDay - 90 } }, select: { data: true } });
+  return insolvent.some((e) => (e.data as { supplierKey?: string } | null)?.supplierKey === key);
 }
 
 export async function placeOrder(tx: Tx, ctx: WorldCtx, c: Co, supplierKey: string, units: number, auto = false): Promise<{ order: PurchaseOrder; message: string }> {
@@ -122,7 +125,7 @@ export async function placeOrder(tx: Tx, ctx: WorldCtx, c: Co, supplierKey: stri
   if (!s) throw notFound('Lieferant nicht gefunden.');
   if (units < s.minOrderUnits) throw badRequest(`${s.name} liefert erst ab ${s.minOrderUnits.toLocaleString('de-DE')} Einheiten.`);
   if (units > 1_000_000) throw badRequest('Diese Menge ist unrealistisch groß.');
-  if (await supplierBlocked(tx, ctx, c.id, s.key)) throw conflict(`${s.name} liefert nicht mehr, solange eine Rechnung seit über 14 Tagen überfällig ist.`);
+  if (await supplierBlocked(tx, ctx, c.id, s.key)) throw conflict(`${s.name} liefert derzeit nicht (Rechnung über 14 Tage überfällig oder Lieferant insolvent).`);
   await ensureInventory(tx, ctx, c);
   const unit = purchaseUnitCents(await baseUnitCost(tx, c), s, units);
   const net = unit * units;
