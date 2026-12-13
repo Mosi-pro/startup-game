@@ -272,12 +272,27 @@ describe('Standort & Bau über die API', () => {
     await g.post(`/build/quotes/${q.id}/discount`, { bp: 500 }).expect(409);
     p = (await g.get('/build')).body.projects[0];
     const q2 = p.quotes.find((x: { id: string }) => x.id === q.id);
-    if (q2.status === 'RECEIVED') {
-      await g.post(`/build/quotes/${q.id}/award`).expect(200);
-    } else {
-      const other = p.quotes.find((x: { status: string }) => x.status === 'RECEIVED');
-      await g.post(`/build/quotes/${other.id}/award`).expect(200);
+    let pick = q2.status === 'RECEIVED' ? q2 : null;
+    // Hat der Betrieb sein Angebot zurückgezogen, auf ein anderes warten
+    for (let i = 0; i < 20 && !pick; i++) {
+      pick = p.quotes.find((x: { status: string }) => x.status === 'RECEIVED') ?? null;
+      if (!pick) {
+        await advance(worldId, 1);
+        p = (await g.get('/build')).body.projects[0];
+      }
     }
+    if (!pick) {
+      // Alle haben abgesagt: neu ausschreiben
+      await g.post(`/build/projects/${p.id}/cancel`).expect(200);
+      await g.post('/build/projects', { type: 'RENOVIERUNG', size: Math.min(200, listing.sqm), standard: 1, contractors: 5 }).expect(200);
+      for (let i = 0; i < 20 && !pick; i++) {
+        await advance(worldId, 1);
+        p = (await g.get('/build')).body.projects[0];
+        pick = p.quotes.find((x: { status: string }) => x.status === 'RECEIVED') ?? null;
+      }
+    }
+    expect(pick).toBeTruthy();
+    await g.post(`/build/quotes/${pick.id}/award`).expect(200);
     p = (await g.get('/build')).body.projects[0];
     expect(p.status).toBe('BUILDING');
     expect(p.contractNetCents).toBeGreaterThan(0);
