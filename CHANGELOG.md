@@ -11,6 +11,7 @@
 - Windows-Client wird als `STARTUP-SIMULATOR-Windows.zip` im GitHub-Release verteilt
 
 ### Neu
+- **Zeitraffer**: Spielzeit während des Spielens anhalten oder vorspulen (x1, x50, x100, x360) über die Leiste neben der Spieluhr; nur Besitzer und Welt-Admins, Mitspieler sehen den aktiven Faktor; Änderungen erscheinen im Welt-Ereignisprotokoll
 - **Offline-Modus**: Die EXE ist ohne Server spielbar. Moduswahl beim Start (Offline/Online, jederzeit wechselbar), mitgelieferter Spielserver mit SQLite-Spielstand auf dem PC, automatische Anmeldung, Spielzeit pausiert bei geschlossenem Spiel; CI testet zusätzlich gegen SQLite
 - Wirtschaftskern: Gründung als e. K., UG oder GmbH mit Gewerbeamt, Notar, Handelsregister, Transparenzregister, IHK und Fragebogen zur steuerlichen Erfassung
 - Geschäfts- und Privatkonto mit Kontoauszug, Einlage/Entnahme, Dispozinsen, Lebenshaltung und Krankenversicherung

@@ -11,6 +11,7 @@ interface ClockEntry {
   currentGameDay: number;
   dayProgressMs: number;
   msPerGameDay: number;
+  timeScale: number;
   clockVersion: number;
   lastTickAt: number;
   lastPersistAt: number;
@@ -23,6 +24,7 @@ interface WorldClockRow {
   currentGameDay: number;
   dayProgressMs: number;
   msPerGameDay: number;
+  timeScale: number;
   clockVersion: number;
   lastTickAt: Date;
   status: string;
@@ -30,6 +32,11 @@ interface WorldClockRow {
 
 /** Größe eines Verarbeitungsblocks beim Nachholen vieler Tage (eine Transaktion je Block). */
 const DAYS_PER_TRANSACTION = 5;
+/**
+ * Höchstens so viele Spieltage je Tick. Schützt bei starkem Zeitraffer davor, dass die
+ * Verarbeitung der Echtzeit hinterherläuft – die Uhr läuft dann eben etwas langsamer.
+ */
+const MAX_DAYS_PER_TICK = 10;
 
 export function toIsoDate(d: Date) {
   return d.toISOString().slice(0, 10);
@@ -41,6 +48,7 @@ export function clockStateFromRow(row: WorldClockRow): WorldClockState {
     currentGameDay: row.currentGameDay,
     dayProgressMs: row.dayProgressMs,
     msPerGameDay: row.msPerGameDay,
+    timeScale: row.timeScale,
     paused: row.status !== 'ACTIVE',
     serverTime: row.lastTickAt.toISOString(),
   };
@@ -99,6 +107,7 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
       currentGameDay: e.currentGameDay,
       dayProgressMs: e.dayProgressMs,
       msPerGameDay: e.msPerGameDay,
+      timeScale: e.timeScale,
       paused: false,
       serverTime: new Date(e.lastTickAt).toISOString(),
     };
@@ -113,6 +122,7 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
       currentGameDay: w.currentGameDay,
       dayProgressMs: w.dayProgressMs,
       msPerGameDay: w.msPerGameDay,
+      timeScale: w.timeScale,
       clockVersion: w.clockVersion,
       lastTickAt: opts.catchUp ? w.lastTickAt.getTime() : now,
       lastPersistAt: now,
@@ -132,6 +142,41 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
     }
   }
 
+  /**
+   * Zeitraffer ändern. Die bis jetzt vergangene Zeit wird noch mit dem alten Faktor
+   * verbucht, danach läuft die Uhr mit dem neuen Faktor weiter.
+   */
+  async setTimeScale(worldId: string, timeScale: number) {
+    const e = this.entries.get(worldId);
+    if (!e) {
+      // Welt läuft nicht (pausiert/archiviert): nur speichern.
+      await prisma.world.update({ where: { id: worldId }, data: { timeScale, clockVersion: { increment: 1 } } });
+      return;
+    }
+    for (let i = 0; i < 100 && e.busy; i++) await new Promise((r) => setTimeout(r, 50));
+    // Bisher vergangene Zeit noch mit dem alten Faktor verbuchen.
+    await this.step(e, Date.now(), true, MAX_DAYS_PER_TICK);
+    if (!this.entries.has(worldId)) return;
+    e.busy = true;
+    try {
+      const upd = await prisma.world.updateMany({
+        where: { id: worldId, clockVersion: e.clockVersion },
+        data: { timeScale, lastTickAt: new Date(e.lastTickAt), clockVersion: { increment: 1 } },
+      });
+      if (upd.count === 1) {
+        e.clockVersion += 1;
+        e.timeScale = timeScale;
+      } else {
+        await prisma.world.update({ where: { id: worldId }, data: { timeScale, clockVersion: { increment: 1 } } });
+        await this.reload(e);
+        e.lastTickAt = Date.now();
+      }
+    } finally {
+      e.busy = false;
+    }
+    this.emitClock(e);
+  }
+
   /** Welt anhalten: aktuellen Fortschritt sichern und aus der Engine nehmen. */
   async removeWorld(worldId: string) {
     const e = this.entries.get(worldId);
@@ -148,7 +193,7 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
     await Promise.all(
       [...this.entries.values()].map(async (e) => {
         if (e.busy) return;
-        const changedDay = await this.step(e, now, false).catch((err) => {
+        const changedDay = await this.step(e, now, false, MAX_DAYS_PER_TICK).catch((err) => {
           logger.error({ err, worldId: e.id }, 'Fehler im Spielzeit-Tick');
           return false;
         });
@@ -163,7 +208,7 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
   private async step(e: ClockEntry, now: number, forcePersist: boolean, maxDays = Number.POSITIVE_INFINITY): Promise<boolean> {
     e.busy = true;
     try {
-      const elapsed = now - e.lastTickAt;
+      const elapsed = (now - e.lastTickAt) * e.timeScale;
       const r = advanceClock(e.currentGameDay, e.dayProgressMs, e.msPerGameDay, elapsed, maxDays);
       if (r.daysAdvanced === 0) {
         e.dayProgressMs = r.dayProgressMs;
@@ -256,6 +301,7 @@ export class WorldClockEngine extends EventEmitter<ClockEngineEvents> {
     e.currentGameDay = w.currentGameDay;
     e.dayProgressMs = w.dayProgressMs;
     e.msPerGameDay = w.msPerGameDay;
+    e.timeScale = w.timeScale;
     e.lastTickAt = w.lastTickAt.getTime();
   }
 

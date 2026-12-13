@@ -162,6 +162,35 @@ describe('Spielzeit-Engine', () => {
     expect((await prisma.world.findUniqueOrThrow({ where: { id } })).currentGameDay).toBe(3);
     await clockEngine.removeWorld(id);
   });
+
+  it('spult mit Zeitraffer vor (nur Besitzer, nur erlaubte Faktoren)', async () => {
+    const owner = await registerUser('owner');
+    const other = await registerUser();
+    const { body } = await request(app).post('/api/worlds').set(auth(owner.token)).send(worldBody({ gameStartDate: '2027-03-01' })).expect(201);
+    const id = body.world.id;
+    await request(app).post(`/api/worlds/${id}/join`).set(auth(other.token)).send({}).expect(200);
+    await request(app).patch(`/api/worlds/${id}/time-scale`).set(auth(other.token)).send({ timeScale: 50 }).expect(403);
+    await request(app).patch(`/api/worlds/${id}/time-scale`).set(auth(owner.token)).send({ timeScale: 7 }).expect(400);
+    await request(app).patch(`/api/worlds/${id}/time-scale`).set(auth(owner.token)).send({ timeScale: 360 }).expect(200);
+    const d = await request(app).get(`/api/worlds/${id}`).set(auth(owner.token)).expect(200);
+    expect(d.body.world.clock.timeScale).toBe(360);
+    expect((await prisma.world.findUniqueOrThrow({ where: { id } })).timeScale).toBe(360);
+
+    // Neustart-Szenario: 6 Sekunden Echtzeit x50 bei 20 s/Spieltag = 15 Spieltage
+    await request(app).patch(`/api/worlds/${id}/time-scale`).set(auth(owner.token)).send({ timeScale: 50 }).expect(200);
+    await clockEngine.removeWorld(id);
+    await prisma.world.update({ where: { id }, data: { lastTickAt: new Date(Date.now() - 6_000), dayProgressMs: 0, currentGameDay: 0 } });
+    await clockEngine.addWorld(await prisma.world.findUniqueOrThrow({ where: { id } }), { catchUp: true });
+    expect((await prisma.world.findUniqueOrThrow({ where: { id } })).currentGameDay).toBe(15);
+
+    await request(app).patch(`/api/worlds/${id}/time-scale`).set(auth(owner.token)).send({ timeScale: 1 }).expect(200);
+    expect((await prisma.world.findUniqueOrThrow({ where: { id } })).timeScale).toBe(1);
+    // Auch eine pausierte Welt merkt sich den Faktor
+    await request(app).patch(`/api/worlds/${id}/status`).set(auth(owner.token)).send({ status: 'PAUSED' }).expect(200);
+    await request(app).patch(`/api/worlds/${id}/time-scale`).set(auth(owner.token)).send({ timeScale: 100 }).expect(200);
+    const p = await request(app).get(`/api/worlds/${id}`).set(auth(owner.token)).expect(200);
+    expect(p.body.world.clock).toMatchObject({ paused: true, timeScale: 100 });
+  });
 });
 
 describe('Admin-Panel', () => {

@@ -71,3 +71,7 @@ export const GAME_SPEEDS = [
   { id: 'VERY_FAST', label: 'Sehr schnell (1 Tag = 20 Sek.)', msPerGameDay: 20_000 },
 ] as const;
 export type GameSpeedId = (typeof GAME_SPEEDS)[number]['id'];
+
+/** Zeitraffer während des Spielens: Vielfaches der Grundgeschwindigkeit der Welt. */
+export const TIME_SCALES = [1, 50, 100, 360] as const;
+export type TimeScale = (typeof TIME_SCALES)[number];

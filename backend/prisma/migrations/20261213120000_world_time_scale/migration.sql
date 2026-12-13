@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE `worlds` ADD COLUMN `timeScale` INTEGER NOT NULL DEFAULT 1;

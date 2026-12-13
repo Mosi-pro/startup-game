@@ -161,6 +161,8 @@ model World {
   currentGameDay Int      @default(0)
   dayProgressMs  Int      @default(0)
   msPerGameDay   Int      @default(600000)
+  /// Zeitraffer: Faktor, um den die Spielzeit schneller läuft (1 = normal).
+  timeScale      Int      @default(1)
   lastTickAt     DateTime @default(now())
   /// Optimistische Sperre: verhindert doppelte Tagesverarbeitung.
   clockVersion   Int      @default(0)

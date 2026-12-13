@@ -22,7 +22,7 @@ Jede Phase endet mit einem lauffähigen, getesteten Stand (CI grün, Windows-Bui
 - [x] Vollständiges Datenbankmodell (55 Tabellen) inkl. aller Tabellen für Familien-, Eigen- und Investorenfinanzierung, Pitch, Dokumente und Gründungsbibliothek; erste Migration getestet
 - [x] Accounts: Registrierung, Login (E-Mail oder Benutzername), rotierende Sitzungen, Passwortänderung, Sitzungsübersicht
 - [x] Rollen (Spieler, Moderator, Admin), Sperren mit sofortiger Wirkung
-- [x] Spielwelten: öffentlich/privat, Karriere/Sandbox, 4 Schwierigkeitsgrade, 4 Geschwindigkeiten, Spielerlimit
+- [x] Spielwelten: öffentlich/privat, Karriere/Sandbox, 4 Schwierigkeitsgrade, 4 Geschwindigkeiten, Zeitraffer (x1–x360) und Pause im Spiel, Spielerlimit
 - [x] Beitritt (öffentlich direkt, privat per Einladungscode mit Nutzungs- und Zeitlimit), Verlassen, Entfernen, Welt-Admins
 - [x] Serverseitige Spielzeit mit Neustart-Nachholung, Pause/Fortsetzen/Archivieren, Ereignisprotokoll
 - [x] Echtzeit über Socket.IO: Spielzeit, Ereignisse, Online-Status

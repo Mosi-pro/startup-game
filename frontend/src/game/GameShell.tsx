@@ -1,8 +1,9 @@
 import { Link, NavLink, Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { currentGameDateTime, formatGameTime, type WorldClockState } from '@startup-sim/shared';
+import { currentGameDateTime, formatGameTime, TIME_SCALES, type WorldClockState } from '@startup-sim/shared';
 import { useEffect, useState } from 'react';
 import { GameProvider, useGame, type LoadResult } from './GameContext';
 import { Money } from './widgets';
+import { api } from '../api/client';
 import { Logo, Spinner, Alert } from '../components/ui';
 import { useAuth } from '../state/auth';
 import { useConnection } from '../state/connection';
@@ -32,6 +33,66 @@ function Clock({ clock }: { clock: WorldClockState | null }) {
       <span className={`dot ${clock.paused ? 'dot--warn' : 'dot--ok'}`} />
       <span className="topbar__date">{date}</span>
       <span className="topbar__time num">{clock.paused ? 'pausiert' : formatGameTime(d)}</span>
+    </div>
+  );
+}
+
+/** Zeitsteuerung: Pause und Zeitraffer. Nur Besitzer/Welt-Admins dürfen sie bedienen. */
+function TimeControl() {
+  const g = useGame();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canManage = g.world.myRole === 'OWNER' || g.world.myRole === 'ADMIN';
+  const paused = g.world.status !== 'ACTIVE';
+  const scale = g.clock?.timeScale ?? 1;
+  if (g.world.status === 'ARCHIVED') return null;
+
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      await g.reloadWorld();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setPaused = (p: boolean) => run(() => api('PATCH', `/worlds/${g.worldId}/status`, { status: p ? 'PAUSED' : 'ACTIVE' }));
+  const setScale = (s: number) =>
+    run(async () => {
+      if (paused) await api('PATCH', `/worlds/${g.worldId}/status`, { status: 'ACTIVE' });
+      if (s !== scale) await api('PATCH', `/worlds/${g.worldId}/time-scale`, { timeScale: s });
+    });
+
+  if (!canManage) {
+    return scale > 1 && !paused ? (
+      <span className="timectl__badge" title="Der Besitzer der Welt hat den Zeitraffer eingeschaltet">
+        Zeitraffer x{scale}
+      </span>
+    ) : null;
+  }
+  return (
+    <div className="timectl" role="group" aria-label="Spielzeit steuern" title={error ?? 'Spielzeit anhalten oder vorspulen'}>
+      <button type="button" className={`timectl__btn ${paused ? 'is-active' : ''}`} disabled={busy || paused} onClick={() => void setPaused(true)} aria-label="Pause">
+        <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+          <rect x="0" y="0" width="3.5" height="12" rx="1" fill="currentColor" />
+          <rect x="6.5" y="0" width="3.5" height="12" rx="1" fill="currentColor" />
+        </svg>
+      </button>
+      {TIME_SCALES.map((s) => (
+        <button
+          key={s}
+          type="button"
+          className={`timectl__btn num ${!paused && scale === s ? 'is-active' : ''}`}
+          disabled={busy || (!paused && scale === s)}
+          onClick={() => void setScale(s)}
+        >
+          x{s}
+        </button>
+      ))}
+      {error && <span className="timectl__err">{error}</span>}
     </div>
   );
 }
@@ -102,6 +163,7 @@ function Shell() {
       <div className="gmain">
         <header className="topbar">
           <Clock clock={g.clock} />
+          <TimeControl />
           <div className="topbar__spacer" />
           {c && (
             <Link to={`${base}/bank`} className="topbar__acct" title="Geschäftskonto">

@@ -243,6 +243,19 @@ export async function setWorldStatus(auth: AuthContext, worldId: string, status:
   bus.emit('worldUpdated', worldId);
 }
 
+export async function setWorldTimeScale(auth: AuthContext, worldId: string, timeScale: number) {
+  const { world } = await requireWorldManager(auth, worldId);
+  if (world.status === 'ARCHIVED') throw badRequest('Archivierte Welten können nicht vorgespult werden.');
+  if (world.timeScale === timeScale) return;
+  await clockEngine.setTimeScale(worldId, timeScale);
+  await logWorldEvent(
+    worldId,
+    'world.time_scale',
+    timeScale === 1 ? 'Die Spielzeit läuft wieder in normaler Geschwindigkeit.' : `Zeitraffer aktiviert: Die Spielzeit läuft ${timeScale}-mal so schnell.`,
+  );
+  bus.emit('worldUpdated', worldId);
+}
+
 export async function listInvites(auth: AuthContext, worldId: string): Promise<WorldInviteDto[]> {
   await requireWorldManager(auth, worldId);
   const invites = await prisma.worldInvite.findMany({ where: { worldId, revokedAt: null }, orderBy: { createdAt: 'desc' } });

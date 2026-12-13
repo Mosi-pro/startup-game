@@ -12,6 +12,8 @@ export interface WorldClockState {
   currentGameDay: number;
   dayProgressMs: number;
   msPerGameDay: number;
+  /** Zeitraffer-Faktor (1 = normal). Echtzeit wird mit diesem Faktor multipliziert. */
+  timeScale: number;
   paused: boolean;
   /** Serverzeitpunkt (ISO), zu dem dieser Zustand gültig war. */
   serverTime: string;
@@ -53,7 +55,7 @@ export function gameDayToDate(gameStartDate: string, gameDay: number): Date {
 export function currentGameDateTime(state: WorldClockState, now: number = Date.now()): Date {
   const base = gameDayToDate(state.gameStartDate, state.currentGameDay);
   let progress = state.dayProgressMs;
-  if (!state.paused) progress += Math.max(0, now - Date.parse(state.serverTime));
+  if (!state.paused) progress += Math.max(0, now - Date.parse(state.serverTime)) * (state.timeScale || 1);
   const fraction = Math.min(progress / state.msPerGameDay, 0.9999);
   return new Date(base.getTime() + fraction * 86_400_000);
 }

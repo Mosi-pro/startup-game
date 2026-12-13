@@ -51,7 +51,8 @@ Stand: Phase 1 + Wirtschaftskern
 
 ## 3. Spielzeit-System (Kern der Simulation)
 
-* Je Welt: `gameStartDate`, `currentGameDay`, `dayProgressMs`, `msPerGameDay`, `lastTickAt`, `clockVersion`.
+* Je Welt: `gameStartDate`, `currentGameDay`, `dayProgressMs`, `msPerGameDay`, `timeScale`, `lastTickAt`, `clockVersion`.
+* Zeitraffer (`timeScale` 1/50/100/360): Vergangene Echtzeit wird mit dem Faktor multipliziert. Höchstens 10 Spieltage je Tick, damit die Verarbeitung nie hinterherläuft. Setzen über `PATCH /api/worlds/:id/time-scale` (Besitzer/Welt-Admin).
 * `WorldClockEngine` tickt jede Sekunde und rechnet Echtzeit in Spieltage um (`advanceClock` in `shared/src/gameTime.ts`, Unit-getestet).
 * **Tageswechsel = eine Datenbanktransaktion**: Uhrzeit-Update + alle registrierten Tages-Handler (später Gehälter, Mieten, Produktion, Zinsen, NPC-Wirtschaft …). Entweder wird ein Spieltag vollständig verarbeitet oder gar nicht.
 * **Optimistische Sperre** (`clockVersion`): ein Spieltag kann nie doppelt verarbeitet werden, auch nicht bei versehentlich zwei laufenden Prozessen.

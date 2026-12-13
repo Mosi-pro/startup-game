@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DIFFICULTIES, WORLD_MODES, WORLD_VISIBILITIES, GAME_SPEEDS } from './constants.js';
+import { DIFFICULTIES, WORLD_MODES, WORLD_VISIBILITIES, GAME_SPEEDS, TIME_SCALES } from './constants.js';
 
 export const registerSchema = z.object({
   email: z.string().trim().toLowerCase().email('Bitte eine gültige E-Mail-Adresse angeben.').max(190),
@@ -54,6 +54,13 @@ export const createInviteSchema = z.object({
 
 export const updateWorldStatusSchema = z.object({
   status: z.enum(['ACTIVE', 'PAUSED', 'ARCHIVED']),
+});
+
+export const updateWorldTimeScaleSchema = z.object({
+  timeScale: z
+    .number()
+    .int()
+    .refine((v) => (TIME_SCALES as readonly number[]).includes(v), 'Unbekannter Zeitraffer.'),
 });
 
 export const adminUpdateUserSchema = z.object({
